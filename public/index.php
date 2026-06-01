@@ -1,7 +1,9 @@
 <?php
 
+require_once __DIR__ . '/../src/config/cors.php';
+
 require_once __DIR__ . '/../vendor/autoload.php';
 
-require_once __DIR__ . '/../src/Routes/status.php';
+require_once __DIR__ . '/../src/routes/status.php';
 
 Flight::start();
