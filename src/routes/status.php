@@ -1,14 +1,7 @@
 <?php
 
-Flight::route('GET /', function () {
-    Flight::json([
-        'message' => 'API Runes et Destin'
-    ]);
-});
+require_once __DIR__ . '/../controllers/StatusController.php';
 
-Flight::route('GET /api/status', function () {
-    Flight::json([
-        'status' => 'ok',
-        'api' => 'Runes et Destin'
-    ]);
-});
+Flight::route('GET /', [StatusController::class, 'home']);
+
+Flight::route('GET /api/status', [StatusController::class, 'status']);
