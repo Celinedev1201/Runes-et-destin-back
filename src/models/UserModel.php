@@ -16,4 +16,30 @@ class UserModel
 
         return $query->fetch() ?: null;
     }
+
+    public static function create(
+        string $firstname,
+        string $email,
+        string $password
+    ): bool {
+        $database = getDatabase();
+
+        $query = $database->prepare(
+            "INSERT INTO users
+            (
+                firstname,
+                email,
+                password,
+                role
+            )
+            VALUES (?, ?, ?, ?)"
+        );
+
+        return $query->execute([
+            $firstname,
+            $email,
+            $password,
+            'member'
+        ]);
+    }
 }

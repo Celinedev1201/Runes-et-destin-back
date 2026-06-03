@@ -1,22 +1,71 @@
 <?php
 
-require_once __DIR__ . '/../Models/UserModel.php';
+require_once __DIR__ . '/../models/UserModel.php';
 
 class AuthController
 {
+    public static function register()
+    {
+        $data = Flight::request()->data;
+
+        $firstname = trim($data->firstname ?? '');
+        $email = trim($data->email ?? '');
+        $password = $data->password ?? '';
+
+        if ($firstname === '' || $email === '' || $password === '') {
+            Flight::json([
+                'success' => false,
+                'message' => 'Tous les champs sont obligatoires.'
+            ], 400);
+            return;
+        }
+
+        if (UserModel::findByEmail($email)) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Cet email est déjà utilisé.'
+            ], 409);
+            return;
+        }
+
+        $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+
+        $created = UserModel::create(
+            $firstname,
+            $email,
+            $hashedPassword
+        );
+
+        if (!$created) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Erreur lors de la création du compte.'
+            ], 500);
+            return;
+        }
+
+        Flight::json([
+            'success' => true,
+            'message' => 'Votre compte a été créé avec succès.'
+        ]);
+    }
+
     public static function login()
     {
         $data = Flight::request()->data;
 
-        $email = $data->email ?? '';
+        $email = trim($data->email ?? '');
         $password = $data->password ?? '';
 
         $user = UserModel::findByEmail($email);
 
-        if (!$user || $user['password'] !== $password) {
+        if (
+            !$user ||
+            !password_verify($password, $user['password'])
+        ) {
             Flight::json([
                 'success' => false,
-                'message' => 'Identifiants incorrects'
+                'message' => 'Identifiants incorrects.'
             ], 401);
             return;
         }
@@ -25,7 +74,7 @@ class AuthController
 
         Flight::json([
             'success' => true,
-            'message' => 'Connexion réussie',
+            'message' => 'Connexion réussie.',
             'user' => $user
         ]);
     }
