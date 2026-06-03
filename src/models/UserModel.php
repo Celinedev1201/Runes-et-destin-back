@@ -6,14 +6,14 @@ class UserModel
         [
             'id' => 1,
             'email' => 'admin@runes.fr',
-            'password' => 'admin123',
+            'password' => 'cece1201',
             'role' => 'admin'
         ],
         [
             'id' => 2,
             'email' => 'membre@runes.fr',
             'password' => 'membre123',
-            'role' => 'membre'
+            'role' => 'member'
         ]
     ];
 

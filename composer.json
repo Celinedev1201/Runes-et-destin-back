@@ -3,6 +3,9 @@
     "flightphp/core": "^3.18"
   },
   "scripts": {
-    "serve": "php -S localhost:8000 -t public public/index.php"
+    "serve": [
+      "Composer\\Config::disableProcessTimeout",
+      "php -S localhost:8000 -t public public/index.php"
+    ]
   }
 }
