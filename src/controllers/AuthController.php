@@ -7,9 +7,13 @@ class AuthController
     public static function login()
     {
         $data = Flight::request()->data;
-        $user = UserModel::findByEmail($data->email ?? '');
 
-        if (!$user || $user['password'] !== ($data->password ?? '')) {
+        $email = $data->email ?? '';
+        $password = $data->password ?? '';
+
+        $user = UserModel::findByEmail($email);
+
+        if (!$user || $user['password'] !== $password) {
             Flight::json([
                 'success' => false,
                 'message' => 'Identifiants incorrects'
