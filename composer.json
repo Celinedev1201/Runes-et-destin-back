@@ -1,5 +1,8 @@
 {
-    "require": {
-        "flightphp/core": "*"
-    }
+  "require": {
+    "flightphp/core": "^3.18"
+  },
+  "scripts": {
+    "serve": "php -S localhost:8000 -t public public/index.php"
+  }
 }

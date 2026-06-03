@@ -121,3 +121,9 @@ Le fichier `.gitignore` contient :
 /.env
 /.vscode/
 ```
+
+## Lancer le serveur
+
+```powershell
+composer serve
+```

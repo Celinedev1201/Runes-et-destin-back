@@ -1,0 +1,30 @@
+<?php
+
+class UserModel
+{
+    private static array $users = [
+        [
+            'id' => 1,
+            'email' => 'admin@runes.fr',
+            'password' => 'admin123',
+            'role' => 'admin'
+        ],
+        [
+            'id' => 2,
+            'email' => 'membre@runes.fr',
+            'password' => 'membre123',
+            'role' => 'membre'
+        ]
+    ];
+
+    public static function findByEmail($email)
+    {
+        foreach (self::$users as $user) {
+            if ($user['email'] === $email) {
+                return $user;
+            }
+        }
+
+        return null;
+    }
+}
