@@ -20,6 +20,30 @@ class AuthController
             return;
         }
 
+        if (strlen($firstname) < 2) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Le prénom doit contenir au moins 2 caractères.'
+            ], 400);
+            return;
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Email invalide.'
+            ], 400);
+            return;
+        }
+
+        if (strlen($password) < 8) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Le mot de passe doit contenir au moins 8 caractères.'
+            ], 400);
+            return;
+        }
+
         if (UserModel::findByEmail($email)) {
             Flight::json([
                 'success' => false,
@@ -57,12 +81,25 @@ class AuthController
         $email = trim($data->email ?? '');
         $password = $data->password ?? '';
 
+        if ($email === '' || $password === '') {
+            Flight::json([
+                'success' => false,
+                'message' => 'Email et mot de passe obligatoires.'
+            ], 400);
+            return;
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Email invalide.'
+            ], 400);
+            return;
+        }
+
         $user = UserModel::findByEmail($email);
 
-        if (
-            !$user ||
-            !password_verify($password, $user['password'])
-        ) {
+        if (!$user || !password_verify($password, $user['password'])) {
             Flight::json([
                 'success' => false,
                 'message' => 'Identifiants incorrects.'
