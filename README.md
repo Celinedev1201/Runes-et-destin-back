@@ -127,3 +127,26 @@ Le fichier `.gitignore` contient :
 ```powershell
 composer serve
 ```
+
+## Authentification
+
+L'API utilise :
+
+- `password_hash()` pour sécuriser les mots de passe
+- `password_verify()` pour la connexion
+- JWT (JSON Web Token) pour l'authentification
+
+Lors de la connexion (`POST /api/login`), un token JWT est généré et renvoyé au front.
+
+Le front stocke :
+
+- `user` dans le Local Storage
+- `token` dans le Local Storage
+
+La clé secrète JWT est configurée dans :
+
+```php
+config/app.php
+```
+
+!!! Modifier la clé JWT avant toute mise en production.
