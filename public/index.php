@@ -1,8 +1,11 @@
 <?php
 
-require_once __DIR__ . '/../src/config/cors.php';
-
 require_once __DIR__ . '/../vendor/autoload.php';
+
+$dotenv = Dotenv\Dotenv::createImmutable(dirname(__DIR__));
+$dotenv->load();
+
+require_once __DIR__ . '/../src/config/cors.php';
 
 require_once __DIR__ . '/../src/routes/status.php';
 require_once __DIR__ . '/../src/routes/auth.php';
