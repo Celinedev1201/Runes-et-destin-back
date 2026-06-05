@@ -1,6 +1,9 @@
 <?php
 
 require_once __DIR__ . '/../models/UserModel.php';
+require_once __DIR__ . '/../config/jwt.php';
+
+use Firebase\JWT\JWT;
 
 class AuthController
 {
@@ -107,12 +110,27 @@ class AuthController
             return;
         }
 
+        $payload = [
+            'id' => $user['id'],
+            'email' => $user['email'],
+            'role' => $user['role'],
+            'iat' => time(),
+            'exp' => time() + 3600
+        ];
+
+        $token = JWT::encode(
+            $payload,
+            getJwtSecret(),
+            'HS256'
+        );
+
         unset($user['password']);
 
         Flight::json([
             'success' => true,
             'message' => 'Connexion réussie.',
-            'user' => $user
+            'user' => $user,
+            'token' => $token
         ]);
     }
 }
