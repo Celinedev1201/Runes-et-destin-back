@@ -32,3 +32,17 @@ Flight::route('GET /api/admin-test', function () {
         'user' => $user
     ]);
 });
+
+Flight::route('GET /api/member-test', function () {
+    $user = JwtMiddleware::member();
+
+    if (!$user) {
+        return;
+    }
+
+    Flight::json([
+        'success' => true,
+        'message' => 'Route membre accessible.',
+        'user' => $user
+    ]);
+});
