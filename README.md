@@ -146,7 +146,7 @@ Le front stocke :
 La clé secrète JWT est configurée dans :
 
 ```php
-config/app.php
+.env
 ```
 
-!!! Modifier la clé JWT avant toute mise en production.
+!!! Modifier la clé JWT avant toute mise en production !!!
