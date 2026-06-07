@@ -12,6 +12,7 @@ class RuneController
         );
 
         $runeData = $data['rune'] ?? [];
+        $interpretations = $data['interpretations'] ?? [];
 
         $rune = [
             'nom' => trim($runeData['nom'] ?? ''),
@@ -36,11 +37,46 @@ class RuneController
         }
 
         $runeId = RuneModel::create($rune);
+        $createdInterpretations = 0;
+
+        foreach ($interpretations as $key => $description) {
+            $description = trim($description);
+
+            if ($description === '') {
+                continue;
+            }
+
+            $parts = explode('_', $key);
+
+            if (count($parts) !== 3) {
+                continue;
+            }
+
+            [$etat, $categorieName, $roleName] = $parts;
+
+            $categorieId = RuneModel::findCategoryId($categorieName);
+            $roleId = RuneModel::findRoleId($roleName);
+
+            if (!$categorieId || !$roleId) {
+                continue;
+            }
+
+            RuneModel::createInterpretation(
+                $runeId,
+                $categorieId,
+                $roleId,
+                $etat,
+                $description
+            );
+
+            $createdInterpretations++;
+        }
 
         Flight::json([
             'success' => true,
-            'message' => 'Rune créée avec succès.',
-            'rune_id' => $runeId
+            'message' => 'Rune et interprétations créées avec succès.',
+            'rune_id' => $runeId,
+            'interpretations_created' => $createdInterpretations
         ], 201);
     }
 }
