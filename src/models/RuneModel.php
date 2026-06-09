@@ -4,6 +4,32 @@ require_once __DIR__ . '/../config/database.php';
 
 class RuneModel
 {
+    public static function findAll(): array
+    {
+        $database = getDatabase();
+
+        $query = $database->query(
+            "SELECT * FROM rune ORDER BY id DESC"
+        );
+
+        return $query->fetchAll();
+    }
+
+    public static function findById(int $id): ?array
+    {
+        $database = getDatabase();
+
+        $query = $database->prepare(
+            "SELECT * FROM rune WHERE id = ?"
+        );
+
+        $query->execute([$id]);
+
+        $rune = $query->fetch();
+
+        return $rune ?: null;
+    }
+
     public static function create(array $rune): int
     {
         $database = getDatabase();
@@ -27,6 +53,41 @@ class RuneModel
         ]);
 
         return (int) $database->lastInsertId();
+    }
+
+    public static function update(int $id, array $rune): bool
+    {
+        $database = getDatabase();
+
+        $query = $database->prepare(
+            "UPDATE rune
+            SET nom = ?,
+                symbole = ?,
+                aettir = ?,
+                description_courte = ?,
+                description_generale = ?
+            WHERE id = ?"
+        );
+
+        return $query->execute([
+            $rune['nom'],
+            $rune['symbole'],
+            $rune['aettir'],
+            $rune['description_courte'],
+            $rune['description_generale'],
+            $id
+        ]);
+    }
+
+    public static function delete(int $id): bool
+    {
+        $database = getDatabase();
+
+        $query = $database->prepare(
+            "DELETE FROM rune WHERE id = ?"
+        );
+
+        return $query->execute([$id]);
     }
 
     public static function findCategoryId(string $name): ?int
@@ -85,5 +146,50 @@ class RuneModel
             $etat,
             $description
         ]);
+    }
+
+    public static function deleteInterpretations(int $runeId): bool
+    {
+        $database = getDatabase();
+
+        $query = $database->prepare(
+            "DELETE FROM interpretation WHERE id_rune = ?"
+        );
+
+        return $query->execute([$runeId]);
+    }
+
+    public static function findInterpretationsByRuneId(int $runeId): array
+    {
+        $database = getDatabase();
+
+        $query = $database->prepare(
+            "SELECT 
+                interpretation.etat,
+                categorie.nom AS categorie,
+                role.nom AS role,
+                interpretation.description
+            FROM interpretation
+            JOIN categorie ON interpretation.id_categorie = categorie.id
+            JOIN role ON interpretation.id_role = role.id
+            WHERE interpretation.id_rune = ?"
+        );
+
+        $query->execute([$runeId]);
+
+        return $query->fetchAll();
+    }
+
+    public static function countRunes(): int
+    {
+        $database = getDatabase();
+
+        $query = $database->query(
+            "SELECT COUNT(*) AS total FROM rune"
+        );
+
+        $result = $query->fetch();
+
+        return (int) $result['total'];
     }
 }
