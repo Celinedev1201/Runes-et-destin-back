@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../models/UserModel.php';
 require_once __DIR__ . '/../config/jwt.php';
+require_once __DIR__ . '/../libraries/Email.php';
 
 use Firebase\JWT\JWT;
 
@@ -57,10 +58,18 @@ class AuthController
 
         $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
+        $verificationToken = bin2hex(random_bytes(32));
+        $verificationExpiresAt = date(
+            'Y-m-d H:i:s',
+            strtotime('+7 days')
+        );
+
         $created = UserModel::create(
             $firstname,
             $email,
-            $hashedPassword
+            $hashedPassword,
+            $verificationToken,
+            $verificationExpiresAt
         );
 
         if (!$created) {
@@ -71,9 +80,56 @@ class AuthController
             return;
         }
 
+        $emailSent = Email::sendVerificationEmail(
+            $email,
+            $firstname,
+            $verificationToken
+        );
+
+        if (!$emailSent) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Compte créé, mais erreur lors de l’envoi de l’email de vérification.'
+            ], 500);
+            return;
+        }
+
         Flight::json([
             'success' => true,
-            'message' => 'Votre compte a été créé avec succès.'
+            'message' => 'Votre compte a été créé. Vérifiez votre email pour l’activer.'
+        ]);
+    }
+
+    public static function verifyEmail($token)
+    {
+        $user = UserModel::findByVerificationToken($token);
+
+        if (!$user) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Lien de vérification invalide.'
+            ], 404);
+            return;
+        }
+
+        if (
+            $user['email_verification_expires_at'] !== null
+            && strtotime($user['email_verification_expires_at']) < time()
+        ) {
+            UserModel::deleteById((int) $user['id']);
+
+            Flight::json([
+                'success' => false,
+                'message' => 'Lien expiré. Le compte a été supprimé.'
+            ], 410);
+            return;
+        }
+
+        UserModel::verifyEmail((int) $user['id']);
+
+        Flight::json([
+            'success' => true,
+            'message' => 'Email vérifié avec succès. Vous pouvez maintenant vous connecter.'
         ]);
     }
 
@@ -107,6 +163,14 @@ class AuthController
                 'success' => false,
                 'message' => 'Identifiants incorrects.'
             ], 401);
+            return;
+        }
+
+        if ($user['email_verified_at'] === null) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Veuillez vérifier votre adresse email avant de vous connecter.'
+            ], 403);
             return;
         }
 

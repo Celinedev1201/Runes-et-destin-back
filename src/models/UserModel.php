@@ -17,6 +17,20 @@ class UserModel
         return $query->fetch() ?: null;
     }
 
+    public static function findByVerificationToken(string $token): ?array
+    {
+        $database = getDatabase();
+
+        $query = $database->prepare(
+            "SELECT * FROM users
+            WHERE email_verification_token = ?"
+        );
+
+        $query->execute([$token]);
+
+        return $query->fetch() ?: null;
+    }
+
     public static function findAll(): array
     {
         $database = getDatabase();
@@ -26,7 +40,8 @@ class UserModel
                 id,
                 firstname,
                 email,
-                role
+                role,
+                email_verified_at
             FROM users
             ORDER BY id DESC"
         );
@@ -37,7 +52,9 @@ class UserModel
     public static function create(
         string $firstname,
         string $email,
-        string $password
+        string $password,
+        string $verificationToken,
+        string $verificationExpiresAt
     ): bool {
         $database = getDatabase();
 
@@ -47,17 +64,49 @@ class UserModel
                 firstname,
                 email,
                 password,
-                role
+                role,
+                email_verification_token,
+                email_verification_expires_at
             )
-            VALUES (?, ?, ?, ?)"
+            VALUES (?, ?, ?, ?, ?, ?)"
         );
 
         return $query->execute([
             $firstname,
             $email,
             $password,
-            'member'
+            'member',
+            $verificationToken,
+            $verificationExpiresAt
         ]);
+    }
+
+    public static function verifyEmail(int $id): bool
+    {
+        $database = getDatabase();
+
+        $query = $database->prepare(
+            "UPDATE users
+            SET email_verified_at = NOW(),
+                email_verification_token = NULL,
+                email_verification_expires_at = NULL
+            WHERE id = ?"
+        );
+
+        return $query->execute([$id]);
+    }
+
+    public static function deleteExpiredUnverifiedUsers(): bool
+    {
+        $database = getDatabase();
+
+        $query = $database->prepare(
+            "DELETE FROM users
+            WHERE email_verified_at IS NULL
+            AND email_verification_expires_at < NOW()"
+        );
+
+        return $query->execute();
     }
 
     public static function updateRole(

@@ -1,12 +1,16 @@
 <?php
+
 require_once __DIR__ . '/../middlewares/JwtMiddleware.php';
 require_once __DIR__ . '/../controllers/AuthController.php';
 require_once __DIR__ . '/../controllers/UserController.php';
 
-
 Flight::route('POST /api/register', [AuthController::class, 'register']);
 Flight::route('POST /api/login', [AuthController::class, 'login']);
 
+Flight::route(
+    'GET /api/verify-email/@token',
+    [AuthController::class, 'verifyEmail']
+);
 
 Flight::route('GET /api/protected-test', function () {
     $user = JwtMiddleware::authenticate();
