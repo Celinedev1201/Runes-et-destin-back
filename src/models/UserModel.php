@@ -9,7 +9,8 @@ class UserModel
         $database = getDatabase();
 
         $query = $database->prepare(
-            "SELECT * FROM users WHERE email = ?"
+            "SELECT * FROM users
+            WHERE email = ?"
         );
 
         $query->execute([$email]);
@@ -103,6 +104,7 @@ class UserModel
         $query = $database->prepare(
             "DELETE FROM users
             WHERE email_verified_at IS NULL
+            AND email_verification_expires_at IS NOT NULL
             AND email_verification_expires_at < NOW()"
         );
 

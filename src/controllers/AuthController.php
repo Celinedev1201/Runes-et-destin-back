@@ -10,6 +10,8 @@ class AuthController
 {
     public static function register()
     {
+        UserModel::deleteExpiredUnverifiedUsers();
+
         $data = Flight::request()->data;
 
         $firstname = trim($data->firstname ?? '');
