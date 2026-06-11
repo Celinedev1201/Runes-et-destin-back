@@ -9,7 +9,7 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->query(
-            "SELECT * FROM rune ORDER BY id DESC"
+            "SELECT * FROM rune ORDER BY id ASC"
         );
 
         return $query->fetchAll();
@@ -164,15 +164,21 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->prepare(
-            "SELECT 
+            "SELECT
                 interpretation.etat,
                 categorie.nom AS categorie,
                 role.nom AS role,
                 interpretation.description
             FROM interpretation
-            JOIN categorie ON interpretation.id_categorie = categorie.id
-            JOIN role ON interpretation.id_role = role.id
-            WHERE interpretation.id_rune = ?"
+            JOIN categorie
+                ON interpretation.id_categorie = categorie.id
+            JOIN role
+                ON interpretation.id_role = role.id
+            WHERE interpretation.id_rune = ?
+            ORDER BY
+                categorie.id ASC,
+                interpretation.etat ASC,
+                role.id ASC"
         );
 
         $query->execute([$runeId]);
