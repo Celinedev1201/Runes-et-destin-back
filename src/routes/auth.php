@@ -8,6 +8,16 @@ Flight::route('POST /api/register', [AuthController::class, 'register']);
 Flight::route('POST /api/login', [AuthController::class, 'login']);
 
 Flight::route(
+    'POST /api/forgot-password',
+    [AuthController::class, 'forgotPassword']
+);
+
+Flight::route(
+    'POST /api/reset-password',
+    [AuthController::class, 'resetPassword']
+);
+
+Flight::route(
     'GET /api/verify-email/@token',
     [AuthController::class, 'verifyEmail']
 );

@@ -1,8 +1,10 @@
 <?php
 
 require_once __DIR__ . '/../models/UserModel.php';
+require_once __DIR__ . '/../models/PasswordResetModel.php';
 require_once __DIR__ . '/../config/jwt.php';
 require_once __DIR__ . '/../libraries/Email.php';
+require_once __DIR__ . '/../libraries/PasswordResetEmail.php';
 
 use Firebase\JWT\JWT;
 
@@ -198,5 +200,112 @@ class AuthController
             'user' => $user,
             'token' => $token
         ]);
+    }
+
+    public static function forgotPassword()
+    {
+        $data = Flight::request()->data;
+
+        $email = trim($data->email ?? '');
+
+        if ($email === '') {
+            Flight::json([
+                'success' => false,
+                'message' => 'Adresse email obligatoire.'
+            ], 400);
+            return;
+        }
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Email invalide.'
+            ], 400);
+            return;
+        }
+
+        $user = UserModel::findByEmail($email);
+
+        if ($user) {
+            $token = bin2hex(random_bytes(32));
+
+            PasswordResetModel::create(
+                (int) $user['id'],
+                password_hash($token, PASSWORD_DEFAULT)
+            );
+
+            PasswordResetEmail::send(
+                $user['email'],
+                $user['firstname'],
+                $token
+            );
+        }
+
+        Flight::json([
+            'success' => true,
+            'message' => 'Si un compte existe avec cette adresse email, un lien de réinitialisation a été envoyé.'
+        ]);
+    }
+
+    public static function resetPassword()
+    {
+        $data = Flight::request()->data;
+
+        $token = trim($data->token ?? '');
+        $password = $data->password ?? '';
+        $passwordConfirmation = $data->password_confirmation ?? '';
+
+        if ($token === '' || $password === '' || $passwordConfirmation === '') {
+            Flight::json([
+                'success' => false,
+                'message' => 'Tous les champs sont obligatoires.'
+            ], 400);
+            return;
+        }
+
+        if (strlen($password) < 8) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Le mot de passe doit contenir au moins 8 caractères.'
+            ], 400);
+            return;
+        }
+
+        if ($password !== $passwordConfirmation) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Les mots de passe ne correspondent pas.'
+            ], 400);
+            return;
+        }
+
+        $passwordResets = PasswordResetModel::findValidTokens();
+
+        foreach ($passwordResets as $passwordReset) {
+            if (password_verify($token, $passwordReset['token'])) {
+                $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+
+                UserModel::updatePassword(
+                    (int) $passwordReset['user_id'],
+                    $hashedPassword
+                );
+
+                PasswordResetModel::deleteById(
+                    (int) $passwordReset['id']
+                );
+
+                Flight::json([
+                    'success' => true,
+                    'message' => 'Mot de passe modifié avec succès.'
+                ]);
+
+                return;
+            }
+        }
+
+        Flight::json([
+            'success' => false,
+            'message' => 'Lien de réinitialisation invalide ou expiré.'
+        ], 400);
     }
 }

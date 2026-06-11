@@ -141,4 +141,22 @@ class UserModel
 
         return $query->execute([$id]);
     }
+
+    public static function updatePassword(
+        int $id,
+        string $password
+    ): bool {
+        $database = getDatabase();
+
+        $query = $database->prepare(
+            "UPDATE users
+            SET password = ?
+            WHERE id = ?"
+        );
+
+        return $query->execute([
+            $password,
+            $id
+        ]);
+    }
 }
