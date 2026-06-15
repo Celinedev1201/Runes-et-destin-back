@@ -77,10 +77,21 @@ class RuneController
         $runeData = $data['rune'] ?? [];
         $interpretations = $data['interpretations'] ?? [];
 
+        $etat = trim($runeData['etat'] ?? 'droite');
+
+        if (!in_array($etat, ['droite', 'renversee'], true)) {
+            Flight::json([
+                'success' => false,
+                'message' => 'État de la rune invalide.'
+            ], 400);
+            return;
+        }
+
         $rune = [
             'nom' => trim($runeData['nom'] ?? ''),
             'symbole' => trim($runeData['symbole'] ?? ''),
             'aettir' => trim($runeData['aettir'] ?? ''),
+            'etat' => $etat,
             'description_courte' => trim($runeData['description_courte'] ?? ''),
             'description_generale' => trim($runeData['description_generale'] ?? '')
         ];
@@ -129,6 +140,10 @@ class RuneController
             }
 
             [$etat, $categorieName, $roleName] = $parts;
+
+            if (!in_array($etat, ['droite', 'renversee'], true)) {
+                continue;
+            }
 
             $categorieId = RuneModel::findCategoryId($categorieName);
             $roleId = RuneModel::findRoleId($roleName);

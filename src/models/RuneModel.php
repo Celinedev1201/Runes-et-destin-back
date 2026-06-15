@@ -39,15 +39,17 @@ class RuneModel
                 nom,
                 symbole,
                 aettir,
+                etat,
                 description_courte,
                 description_generale
-            ) VALUES (?, ?, ?, ?, ?)"
+            ) VALUES (?, ?, ?, ?, ?, ?)"
         );
 
         $query->execute([
             $rune['nom'],
             $rune['symbole'],
             $rune['aettir'],
+            $rune['etat'],
             $rune['description_courte'],
             $rune['description_generale']
         ]);
@@ -64,6 +66,7 @@ class RuneModel
             SET nom = ?,
                 symbole = ?,
                 aettir = ?,
+                etat = ?,
                 description_courte = ?,
                 description_generale = ?
             WHERE id = ?"
@@ -73,6 +76,7 @@ class RuneModel
             $rune['nom'],
             $rune['symbole'],
             $rune['aettir'],
+            $rune['etat'],
             $rune['description_courte'],
             $rune['description_generale'],
             $id
