@@ -9,7 +9,7 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->query(
-            "SELECT * FROM rune ORDER BY id ASC"
+            "SELECT * FROM runes ORDER BY id ASC"
         );
 
         return $query->fetchAll();
@@ -20,7 +20,7 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->prepare(
-            "SELECT * FROM rune WHERE id = ?"
+            "SELECT * FROM runes WHERE id = ?"
         );
 
         $query->execute([$id]);
@@ -35,7 +35,7 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->prepare(
-            "INSERT INTO rune (
+            "INSERT INTO runes (
                 nom,
                 symbole,
                 aettir,
@@ -60,7 +60,7 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->prepare(
-            "UPDATE rune
+            "UPDATE runes
             SET nom = ?,
                 symbole = ?,
                 aettir = ?,
@@ -84,7 +84,7 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->prepare(
-            "DELETE FROM rune WHERE id = ?"
+            "DELETE FROM runes WHERE id = ?"
         );
 
         return $query->execute([$id]);
@@ -95,7 +95,7 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->prepare(
-            "SELECT id FROM categorie WHERE nom = ?"
+            "SELECT id FROM categories WHERE nom = ?"
         );
 
         $query->execute([$name]);
@@ -110,7 +110,7 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->prepare(
-            "SELECT id FROM role WHERE nom = ?"
+            "SELECT id FROM roles WHERE nom = ?"
         );
 
         $query->execute([$name]);
@@ -130,9 +130,9 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->prepare(
-            "INSERT INTO interpretation (
+            "INSERT INTO interpretations (
                 id_rune,
-                id_categorie,
+                id_category,
                 id_role,
                 etat,
                 description
@@ -153,7 +153,7 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->prepare(
-            "DELETE FROM interpretation WHERE id_rune = ?"
+            "DELETE FROM interpretations WHERE id_rune = ?"
         );
 
         return $query->execute([$runeId]);
@@ -165,20 +165,20 @@ class RuneModel
 
         $query = $database->prepare(
             "SELECT
-                interpretation.etat,
-                categorie.nom AS categorie,
-                role.nom AS role,
-                interpretation.description
-            FROM interpretation
-            JOIN categorie
-                ON interpretation.id_categorie = categorie.id
-            JOIN role
-                ON interpretation.id_role = role.id
-            WHERE interpretation.id_rune = ?
+                interpretations.etat,
+                categories.nom AS categorie,
+                roles.nom AS role,
+                interpretations.description
+            FROM interpretations
+            JOIN categories
+                ON interpretations.id_category = categories.id
+            JOIN roles
+                ON interpretations.id_role = roles.id
+            WHERE interpretations.id_rune = ?
             ORDER BY
-                categorie.id ASC,
-                interpretation.etat ASC,
-                role.id ASC"
+                categories.id ASC,
+                interpretations.etat ASC,
+                roles.id ASC"
         );
 
         $query->execute([$runeId]);
@@ -191,7 +191,7 @@ class RuneModel
         $database = getDatabase();
 
         $query = $database->query(
-            "SELECT COUNT(*) AS total FROM rune"
+            "SELECT COUNT(*) AS total FROM runes"
         );
 
         $result = $query->fetch();
