@@ -150,3 +150,11 @@ La clé secrète JWT est configurée dans :
 ```
 
 !!! Modifier la clé JWT avant toute mise en production !!!
+
+## Gestion des pdf
+
+installer
+
+```powershell
+composer require dompdf/dompdf
+```

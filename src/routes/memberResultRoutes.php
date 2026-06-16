@@ -13,6 +13,16 @@ Flight::route('GET /api/member/results', function () {
     MemberResultController::index($user);
 });
 
+Flight::route('GET /api/member/results/@id/pdf', function ($id) {
+    $user = JwtMiddleware::member();
+
+    if (!$user) {
+        return;
+    }
+
+    MemberResultController::pdf((int) $id, $user);
+});
+
 Flight::route('GET /api/member/results/@id', function ($id) {
     $user = JwtMiddleware::member();
 
