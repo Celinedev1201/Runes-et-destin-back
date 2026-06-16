@@ -11,5 +11,6 @@ require_once __DIR__ . '/../src/routes/status.php';
 require_once __DIR__ . '/../src/routes/auth.php';
 require_once __DIR__ . '/../src/routes/runes.php';
 require_once __DIR__ . '/../src/routes/dailyDrawRoutes.php';
+require_once __DIR__ . '/../src/routes/draw.php';
 
 Flight::start();
