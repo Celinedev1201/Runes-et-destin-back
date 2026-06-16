@@ -1,6 +1,8 @@
 <?php
 
 require_once __DIR__ . '/../models/RuneModel.php';
+require_once __DIR__ . '/../models/AdminResultModel.php';
+require_once __DIR__ . '/../models/UserModel.php';
 
 class RuneController
 {
@@ -44,8 +46,8 @@ class RuneController
             'success' => true,
             'runes' => RuneModel::countRunes(),
             'runes_total' => 49,
-            'draws' => 0,
-            'users' => 2,
+            'draws' => AdminResultModel::count(),
+            'users' => UserModel::count(),
             'active_runes' => RuneModel::countRunes()
         ]);
     }

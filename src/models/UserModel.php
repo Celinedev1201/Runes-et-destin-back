@@ -159,4 +159,18 @@ class UserModel
             $id
         ]);
     }
+
+    public static function count(): int
+    {
+        $database = getDatabase();
+
+        $query = $database->query(
+            "SELECT COUNT(*) AS total
+            FROM users"
+        );
+
+        $result = $query->fetch();
+
+        return (int) $result['total'];
+    }
 }
