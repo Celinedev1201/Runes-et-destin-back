@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../models/DrawModel.php';
+require_once __DIR__ . '/../middlewares/JwtMiddleware.php';
 
 class DrawController
 {
@@ -40,12 +41,17 @@ class DrawController
             return;
         }
 
-        $resultId = DrawModel::createResult(
-            null,
-            (int) $draw['id'],
-            (int) $category['id'],
-            $question !== '' ? $question : null
-        );
+        $user = JwtMiddleware::optional();
+        $resultId = null;
+
+        if ($user) {
+            $resultId = DrawModel::createResult(
+                (int) $user->id,
+                (int) $draw['id'],
+                (int) $category['id'],
+                $question !== '' ? $question : null
+            );
+        }
 
         $rolesByOrder = [
             1 => 'passe',
@@ -65,11 +71,13 @@ class DrawController
             $ordre = $index + 1;
             $role = $rolesByOrder[$ordre];
 
-            DrawModel::createPosition(
-                $resultId,
-                (int) $rune['id'],
-                $ordre
-            );
+            if ($resultId !== null) {
+                DrawModel::createPosition(
+                    $resultId,
+                    (int) $rune['id'],
+                    $ordre
+                );
+            }
 
             $interpretation = DrawModel::findInterpretation(
                 (int) $rune['id'],

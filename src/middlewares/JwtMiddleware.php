@@ -86,4 +86,27 @@ class JwtMiddleware
 
         return $user;
     }
+
+    public static function optional()
+    {
+        $headers = getallheaders();
+        $authHeader = $headers['Authorization'] ?? '';
+
+        if ($authHeader === '') {
+            return null;
+        }
+
+        if (!preg_match('/Bearer\s(\S+)/', $authHeader, $matches)) {
+            return null;
+        }
+
+        try {
+            return JWT::decode(
+                $matches[1],
+                new Key(getJwtSecret(), 'HS256')
+            );
+        } catch (Exception) {
+            return null;
+        }
+    }
 }
