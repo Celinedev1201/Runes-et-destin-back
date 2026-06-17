@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../models/AdminResultModel.php';
+require_once __DIR__ . '/../libraries/ResultPdfGenerator.php';
 
 class AdminResultController
 {
@@ -33,6 +34,23 @@ class AdminResultController
             'result' => $result,
             'runes' => $runes
         ]);
+    }
+
+    public static function pdf($id)
+    {
+        $result = AdminResultModel::findById((int) $id);
+
+        if (!$result) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Tirage introuvable.'
+            ], 404);
+            return;
+        }
+
+        $runes = AdminResultModel::findRunesByResultId((int) $id);
+
+        ResultPdfGenerator::download($result, $runes);
     }
 
     public static function delete($id)
