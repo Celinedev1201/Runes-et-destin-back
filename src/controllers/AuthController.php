@@ -308,4 +308,77 @@ class AuthController
             'message' => 'Lien de réinitialisation invalide ou expiré.'
         ], 400);
     }
+
+    public static function changePassword($user)
+{
+    $data = Flight::request()->data;
+
+    $currentPassword = $data->currentPassword ?? '';
+    $newPassword = $data->newPassword ?? '';
+    $confirmPassword = $data->confirmPassword ?? '';
+
+    if ($currentPassword === '' || $newPassword === '' || $confirmPassword === '') {
+        Flight::json([
+            'success' => false,
+            'message' => 'Tous les champs sont obligatoires.'
+        ], 400);
+        return;
+    }
+
+    if (strlen($newPassword) < 8) {
+        Flight::json([
+            'success' => false,
+            'message' => 'Le nouveau mot de passe doit contenir au moins 8 caractères.'
+        ], 400);
+        return;
+    }
+
+    if ($newPassword !== $confirmPassword) {
+        Flight::json([
+            'success' => false,
+            'message' => 'Les mots de passe ne correspondent pas.'
+        ], 400);
+        return;
+    }
+
+    $userId = is_array($user) ? $user['id'] : $user->id;
+
+    $dbUser = UserModel::findById((int) $userId);
+
+    if (!$dbUser) {
+        Flight::json([
+            'success' => false,
+            'message' => 'Utilisateur introuvable.'
+        ], 404);
+        return;
+    }
+
+    if (!password_verify($currentPassword, $dbUser['password'])) {
+        Flight::json([
+            'success' => false,
+            'message' => 'Mot de passe actuel incorrect.'
+        ], 400);
+        return;
+    }
+
+    $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
+
+    $updated = UserModel::updatePassword(
+        (int) $userId,
+        $hashedPassword
+    );
+
+    if (!$updated) {
+        Flight::json([
+            'success' => false,
+            'message' => 'Erreur lors de la modification du mot de passe.'
+        ], 500);
+        return;
+    }
+
+    Flight::json([
+        'success' => true,
+        'message' => 'Votre mot de passe a été modifié avec succès.'
+    ]);
+}
 }

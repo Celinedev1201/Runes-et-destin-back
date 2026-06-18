@@ -64,6 +64,16 @@ Flight::route('GET /api/member-test', function () {
     ]);
 });
 
+Flight::route('PUT /api/member/password', function () {
+    $user = JwtMiddleware::member();
+
+    if (!$user) {
+        return;
+    }
+
+    AuthController::changePassword($user);
+});
+
 Flight::route('GET /api/admin/users', function () {
     if (!JwtMiddleware::admin()) {
         return;

@@ -18,6 +18,21 @@ class UserModel
         return $query->fetch() ?: null;
     }
 
+public static function findById(int $id): ?array
+{
+    $database = getDatabase();
+
+    $query = $database->prepare(
+        "SELECT * FROM users
+        WHERE id = ?"
+    );
+
+    $query->execute([$id]);
+
+    return $query->fetch() ?: null;
+}
+
+
     public static function findByVerificationToken(string $token): ?array
     {
         $database = getDatabase();
