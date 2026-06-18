@@ -11,6 +11,14 @@ Flight::route('GET /api/admin/results', function () {
     AdminResultController::index();
 });
 
+Flight::route('GET /api/admin/results/@id/pdf', function ($id) {
+    if (!JwtMiddleware::admin()) {
+        return;
+    }
+
+    AdminResultController::pdf((int) $id);
+});
+
 Flight::route('GET /api/admin/results/@id', function ($id) {
     if (!JwtMiddleware::admin()) {
         return;

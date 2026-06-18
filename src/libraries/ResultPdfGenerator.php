@@ -75,15 +75,18 @@ class ResultPdfGenerator
             <head>
                 <meta charset='UTF-8'>
                 <style>
-                    @page {
+                @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&display=swap');
+                @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Runic&family=Playfair+Display:wght@400;600;700&display=swap');    
+                
+                @page {
                         margin: 24px 28px;
                     }
 
                     body {
-                        font-family: 'DejaVu Sans', sans-serif;
+                        font-family: 'Cormorant Garamond', serif;
                         background: #ffffff;
                         color: #070F24;
-                        font-size: 12px;
+                        font-size: 14px;
                         line-height: 1.65;
                     }
 
@@ -107,17 +110,18 @@ class ResultPdfGenerator
 
                     .subtitle {
                         color: #9A6A2F;
-                        font-size: 13px;
+                        font-size: 16px;
                         text-transform: uppercase;
                         letter-spacing: 2px;
                         margin: 8px 0 0 0;
                     }
 
                     .ornament {
-                        color: #9A6A2F;
-                        font-size: 18px;
-                        margin: 10px 0 0 0;
-                    }
+    font-family: 'Noto Sans Runic', 'DejaVu Sans', sans-serif;
+    color: #9A6A2F;
+    font-size: 18px;
+    margin: 10px 0 0 0;
+}
 
                     .info {
                         border-left: 5px solid #9A6A2F;
@@ -159,16 +163,17 @@ class ResultPdfGenerator
                     }
 
                     .symbol-box {
-                        display: table-cell;
-                        width: 64px;
-                        height: 64px;
-                        text-align: center;
-                        vertical-align: middle;
-                        font-size: 40px;
-                        color: #9A6A2F;
-                        border: 2px solid #9A6A2F;
-                        background: #FFFDF8;
-                    }
+    display: table-cell;
+    width: 64px;
+    height: 64px;
+    text-align: center;
+    vertical-align: middle;
+    font-family: 'Noto Sans Runic', 'DejaVu Sans', sans-serif;
+    font-size: 40px;
+    color: #9A6A2F;
+    border: 2px solid #9A6A2F;
+    background: #FFFDF8;
+}
 
                     .rune-title {
                         display: table-cell;
@@ -219,7 +224,7 @@ class ResultPdfGenerator
                         border-top: 1px solid #C8A46A;
                         text-align: center;
                         color: #64748B;
-                        font-size: 10px;
+                        font-size: 14px;
                     }
 
                     .footer strong {
