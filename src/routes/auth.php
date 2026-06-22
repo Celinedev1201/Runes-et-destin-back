@@ -74,6 +74,21 @@ Flight::route('PUT /api/member/password', function () {
     AuthController::changePassword($user);
 });
 
+Flight::route('POST /api/member/account/delete-request', function () {
+    $user = JwtMiddleware::member();
+
+    if (!$user) {
+        return;
+    }
+
+    AuthController::requestAccountDeletion($user);
+});
+
+Flight::route(
+    'GET /api/member/account/delete-confirm/@token',
+    [AuthController::class, 'confirmAccountDeletion']
+);
+
 Flight::route('GET /api/admin/users', function () {
     if (!JwtMiddleware::admin()) {
         return;

@@ -156,4 +156,35 @@ class MemberResultModel
             $ordre
         ]);
     }
+
+    public static function deleteByUserId(int $userId): bool
+{
+    $database = getDatabase();
+
+    /*
+     * On supprime d'abord les positions liées
+     * aux résultats du membre.
+     */
+    $query = $database->prepare(
+        "DELETE positions
+        FROM positions
+        INNER JOIN results
+            ON positions.id_result = results.id
+        WHERE results.id_user = ?
+        AND results.type = 'user'"
+    );
+
+    $query->execute([$userId]);
+
+    /*
+     * Puis on supprime les résultats.
+     */
+    $query = $database->prepare(
+        "DELETE FROM results
+        WHERE id_user = ?
+        AND type = 'user'"
+    );
+
+    return $query->execute([$userId]);
+}
 }

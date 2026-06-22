@@ -7,6 +7,9 @@ Backend PHP développé avec Flight PHP.
 PHP 8.4.14
 Composer version 2.10.0
 flightph : v3.18.1
+firebase/php-jwt": 7.0
+vlucas/phpdotenv": 5.6
+dompdf/dompdf": 3.1
 
 ## Installation de Composer
 

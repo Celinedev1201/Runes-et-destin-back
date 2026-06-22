@@ -2,9 +2,14 @@
 
 require_once __DIR__ . '/../models/UserModel.php';
 require_once __DIR__ . '/../models/PasswordResetModel.php';
+require_once __DIR__ . '/../models/AccountDeletionModel.php';
+require_once __DIR__ . '/../models/MemberResultModel.php';
+
 require_once __DIR__ . '/../config/jwt.php';
+
 require_once __DIR__ . '/../libraries/Email.php';
 require_once __DIR__ . '/../libraries/PasswordResetEmail.php';
+require_once __DIR__ . '/../libraries/AccountDeletionEmail.php';
 
 use Firebase\JWT\JWT;
 
@@ -310,75 +315,177 @@ class AuthController
     }
 
     public static function changePassword($user)
-{
-    $data = Flight::request()->data;
+    {
+        $data = Flight::request()->data;
 
-    $currentPassword = $data->currentPassword ?? '';
-    $newPassword = $data->newPassword ?? '';
-    $confirmPassword = $data->confirmPassword ?? '';
+        $currentPassword = $data->currentPassword ?? '';
+        $newPassword = $data->newPassword ?? '';
+        $confirmPassword = $data->confirmPassword ?? '';
 
-    if ($currentPassword === '' || $newPassword === '' || $confirmPassword === '') {
+        if ($currentPassword === '' || $newPassword === '' || $confirmPassword === '') {
+            Flight::json([
+                'success' => false,
+                'message' => 'Tous les champs sont obligatoires.'
+            ], 400);
+            return;
+        }
+
+        if (strlen($newPassword) < 8) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Le nouveau mot de passe doit contenir au moins 8 caractères.'
+            ], 400);
+            return;
+        }
+
+        if ($newPassword !== $confirmPassword) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Les mots de passe ne correspondent pas.'
+            ], 400);
+            return;
+        }
+
+        $userId = is_array($user) ? $user['id'] : $user->id;
+
+        $dbUser = UserModel::findById((int) $userId);
+
+        if (!$dbUser) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Utilisateur introuvable.'
+            ], 404);
+            return;
+        }
+
+        if (!password_verify($currentPassword, $dbUser['password'])) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Mot de passe actuel incorrect.'
+            ], 400);
+            return;
+        }
+
+        $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
+
+        $updated = UserModel::updatePassword(
+            (int) $userId,
+            $hashedPassword
+        );
+
+        if (!$updated) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Erreur lors de la modification du mot de passe.'
+            ], 500);
+            return;
+        }
+
+        Flight::json([
+            'success' => true,
+            'message' => 'Votre mot de passe a été modifié avec succès.'
+        ]);
+    }
+
+    public static function requestAccountDeletion($user)
+    {
+        $userId = is_array($user) ? $user['id'] : $user->id;
+
+        $dbUser = UserModel::findById((int) $userId);
+
+        if (!$dbUser) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Utilisateur introuvable.'
+            ], 404);
+            return;
+        }
+
+        $token = bin2hex(random_bytes(32));
+
+        $created = AccountDeletionModel::create(
+            (int) $dbUser['id'],
+            password_hash($token, PASSWORD_DEFAULT)
+        );
+
+        if (!$created) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Erreur lors de la création de la demande de suppression.'
+            ], 500);
+            return;
+        }
+
+        $emailSent = AccountDeletionEmail::send(
+            $dbUser['email'],
+            $dbUser['firstname'],
+            $token
+        );
+
+        if (!$emailSent) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Demande créée, mais erreur lors de l’envoi de l’email de confirmation.'
+            ], 500);
+            return;
+        }
+
+        Flight::json([
+            'success' => true,
+            'message' => 'Un email de confirmation de suppression vous a été envoyé.'
+        ]);
+    }
+
+    public static function confirmAccountDeletion($token)
+    {
+        $token = trim($token ?? '');
+
+        if ($token === '') {
+            Flight::json([
+                'success' => false,
+                'message' => 'Lien de suppression invalide.'
+            ], 400);
+            return;
+        }
+
+        $accountDeletions = AccountDeletionModel::findValidTokens();
+
+        foreach ($accountDeletions as $accountDeletion) {
+            if (password_verify($token, $accountDeletion['token'])) {
+                $userId = (int) $accountDeletion['user_id'];
+
+                $dbUser = UserModel::findById($userId);
+
+                if (!$dbUser) {
+                    AccountDeletionModel::deleteById(
+                        (int) $accountDeletion['id']
+                    );
+
+                    Flight::json([
+                        'success' => false,
+                        'message' => 'Compte introuvable.'
+                    ], 404);
+                    return;
+                }
+
+                MemberResultModel::deleteByUserId($userId);
+
+                AccountDeletionModel::deleteByUserId($userId);
+
+                UserModel::deleteById($userId);
+
+                Flight::json([
+                    'success' => true,
+                    'message' => 'Votre compte et vos tirages ont été supprimés avec succès.'
+                ]);
+
+                return;
+            }
+        }
+
         Flight::json([
             'success' => false,
-            'message' => 'Tous les champs sont obligatoires.'
+            'message' => 'Lien de suppression invalide ou expiré.'
         ], 400);
-        return;
     }
-
-    if (strlen($newPassword) < 8) {
-        Flight::json([
-            'success' => false,
-            'message' => 'Le nouveau mot de passe doit contenir au moins 8 caractères.'
-        ], 400);
-        return;
-    }
-
-    if ($newPassword !== $confirmPassword) {
-        Flight::json([
-            'success' => false,
-            'message' => 'Les mots de passe ne correspondent pas.'
-        ], 400);
-        return;
-    }
-
-    $userId = is_array($user) ? $user['id'] : $user->id;
-
-    $dbUser = UserModel::findById((int) $userId);
-
-    if (!$dbUser) {
-        Flight::json([
-            'success' => false,
-            'message' => 'Utilisateur introuvable.'
-        ], 404);
-        return;
-    }
-
-    if (!password_verify($currentPassword, $dbUser['password'])) {
-        Flight::json([
-            'success' => false,
-            'message' => 'Mot de passe actuel incorrect.'
-        ], 400);
-        return;
-    }
-
-    $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
-
-    $updated = UserModel::updatePassword(
-        (int) $userId,
-        $hashedPassword
-    );
-
-    if (!$updated) {
-        Flight::json([
-            'success' => false,
-            'message' => 'Erreur lors de la modification du mot de passe.'
-        ], 500);
-        return;
-    }
-
-    Flight::json([
-        'success' => true,
-        'message' => 'Votre mot de passe a été modifié avec succès.'
-    ]);
-}
 }
