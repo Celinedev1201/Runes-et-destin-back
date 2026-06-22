@@ -6,3 +6,8 @@ Flight::route(
     'POST /draws/nornes',
     ['DrawController', 'nornes']
 );
+
+Flight::route(
+    'POST /draws/odin',
+    ['DrawController', 'odin']
+);
