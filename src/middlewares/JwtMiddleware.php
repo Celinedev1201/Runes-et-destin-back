@@ -1,6 +1,7 @@
 <?php
 
 require_once __DIR__ . '/../config/jwt.php';
+require_once __DIR__ . '/../models/UserModel.php';
 
 use Firebase\JWT\JWT;
 use Firebase\JWT\Key;
@@ -30,10 +31,43 @@ class JwtMiddleware
         }
 
         try {
-            return JWT::decode(
+            $token = JWT::decode(
                 $matches[1],
                 new Key(getJwtSecret(), 'HS256')
             );
+
+            $userId = (int) ($token->id ?? 0);
+
+            if ($userId <= 0) {
+                Flight::json([
+                    'success' => false,
+                    'message' => 'Token invalide.'
+                ], 401);
+                return false;
+            }
+
+            $dbUser = UserModel::findById($userId);
+
+            if (!$dbUser) {
+                Flight::json([
+                    'success' => false,
+                    'message' => 'Utilisateur introuvable.'
+                ], 401);
+                return false;
+            }
+
+            $tokenRole = $token->role ?? '';
+            $dbRole = $dbUser['role'] ?? '';
+
+            if ($tokenRole !== $dbRole) {
+                Flight::json([
+                    'success' => false,
+                    'message' => 'Accès refusé.'
+                ], 403);
+                return false;
+            }
+
+            return $dbUser;
         } catch (ExpiredException) {
             Flight::json([
                 'success' => false,
@@ -57,7 +91,7 @@ class JwtMiddleware
             return false;
         }
 
-        if (($user->role ?? '') !== 'admin') {
+        if (($user['role'] ?? '') !== 'admin') {
             Flight::json([
                 'success' => false,
                 'message' => 'Accès admin refusé.'
@@ -76,7 +110,7 @@ class JwtMiddleware
             return false;
         }
 
-        if (!in_array(($user->role ?? ''), ['member', 'admin'])) {
+        if (!in_array(($user['role'] ?? ''), ['member', 'admin'], true)) {
             Flight::json([
                 'success' => false,
                 'message' => 'Accès membre refusé.'

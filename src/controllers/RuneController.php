@@ -6,6 +6,10 @@ require_once __DIR__ . '/../models/UserModel.php';
 
 class RuneController
 {
+    private const MAX_RUNE_TEXT_LENGTH = 5000;
+    private const MAX_SHORT_DESCRIPTION_LENGTH = 500;
+    private const MAX_QUESTION_LENGTH = 255;
+
     public static function index()
     {
         Flight::json([
@@ -106,6 +110,19 @@ class RuneController
             return;
         }
 
+        if (mb_strlen($rune['description_courte']) > self::MAX_SHORT_DESCRIPTION_LENGTH
+            || mb_strlen($rune['description_generale']) > self::MAX_RUNE_TEXT_LENGTH
+            || mb_strlen($rune['nom']) > 120
+            || mb_strlen($rune['symbole']) > 50
+            || mb_strlen($rune['aettir']) > 50
+        ) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Un ou plusieurs champs dépassent la taille autorisée.'
+            ], 400);
+            return;
+        }
+
         if ($id === null) {
             $runeId = RuneModel::create($rune);
         } else {
@@ -132,6 +149,10 @@ class RuneController
             $description = trim($description);
 
             if ($description === '') {
+                continue;
+            }
+
+            if (mb_strlen($description) > self::MAX_RUNE_TEXT_LENGTH) {
                 continue;
             }
 

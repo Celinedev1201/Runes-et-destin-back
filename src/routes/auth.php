@@ -22,48 +22,6 @@ Flight::route(
     [AuthController::class, 'verifyEmail']
 );
 
-Flight::route('GET /api/protected-test', function () {
-    $user = JwtMiddleware::authenticate();
-
-    if (!$user) {
-        return;
-    }
-
-    Flight::json([
-        'success' => true,
-        'message' => 'Route protégée accessible.',
-        'user' => $user
-    ]);
-});
-
-Flight::route('GET /api/admin-test', function () {
-    $user = JwtMiddleware::admin();
-
-    if (!$user) {
-        return;
-    }
-
-    Flight::json([
-        'success' => true,
-        'message' => 'Route admin accessible.',
-        'user' => $user
-    ]);
-});
-
-Flight::route('GET /api/member-test', function () {
-    $user = JwtMiddleware::member();
-
-    if (!$user) {
-        return;
-    }
-
-    Flight::json([
-        'success' => true,
-        'message' => 'Route membre accessible.',
-        'user' => $user
-    ]);
-});
-
 Flight::route('PUT /api/member/password', function () {
     $user = JwtMiddleware::member();
 

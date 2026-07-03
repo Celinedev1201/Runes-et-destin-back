@@ -10,13 +10,20 @@ require_once __DIR__ . '/../config/jwt.php';
 require_once __DIR__ . '/../libraries/Email.php';
 require_once __DIR__ . '/../libraries/PasswordResetEmail.php';
 require_once __DIR__ . '/../libraries/AccountDeletionEmail.php';
+require_once __DIR__ . '/../libraries/RateLimiter.php';
 
 use Firebase\JWT\JWT;
 
 class AuthController
 {
+    private const MAX_ATTEMPTS_PER_MINUTE = 5;
+
     public static function register()
     {
+        if (!RateLimiter::guard('register', self::MAX_ATTEMPTS_PER_MINUTE)) {
+            return;
+        }
+
         UserModel::deleteExpiredUnverifiedUsers();
 
         $data = Flight::request()->data;
@@ -144,6 +151,10 @@ class AuthController
 
     public static function login()
     {
+        if (!RateLimiter::guard('login', self::MAX_ATTEMPTS_PER_MINUTE)) {
+            return;
+        }
+
         $data = Flight::request()->data;
 
         $email = trim($data->email ?? '');
@@ -209,6 +220,10 @@ class AuthController
 
     public static function forgotPassword()
     {
+        if (!RateLimiter::guard('forgot-password', self::MAX_ATTEMPTS_PER_MINUTE)) {
+            return;
+        }
+
         $data = Flight::request()->data;
 
         $email = trim($data->email ?? '');
@@ -254,6 +269,10 @@ class AuthController
 
     public static function resetPassword()
     {
+        if (!RateLimiter::guard('reset-password', self::MAX_ATTEMPTS_PER_MINUTE)) {
+            return;
+        }
+
         $data = Flight::request()->data;
 
         $token = trim($data->token ?? '');

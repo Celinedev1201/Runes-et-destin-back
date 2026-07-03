@@ -5,12 +5,22 @@ require_once __DIR__ . '/../middlewares/JwtMiddleware.php';
 
 class DrawController
 {
+    private const MAX_QUESTION_LENGTH = 255;
+
     public static function nornes()
     {
         $data = json_decode(file_get_contents('php://input'), true);
 
         $question = trim($data['question'] ?? '');
         $categoryName = trim($data['category'] ?? '');
+
+        if ($question !== '' && mb_strlen($question) > self::MAX_QUESTION_LENGTH) {
+            Flight::json([
+                'success' => false,
+                'message' => 'La question est trop longue.'
+            ], 400);
+            return;
+        }
 
         if ($categoryName === '') {
             Flight::json([
@@ -119,6 +129,14 @@ class DrawController
 
         $question = trim($data['question'] ?? '');
         $categoryName = trim($data['category'] ?? '');
+
+        if ($question !== '' && mb_strlen($question) > self::MAX_QUESTION_LENGTH) {
+            Flight::json([
+                'success' => false,
+                'message' => 'La question est trop longue.'
+            ], 400);
+            return;
+        }
 
         if ($categoryName === '') {
             Flight::json([

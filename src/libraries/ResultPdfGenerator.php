@@ -9,7 +9,7 @@ class ResultPdfGenerator
     {
         $options = new Options();
         $options->set('defaultFont', 'DejaVu Sans');
-        $options->set('isRemoteEnabled', true);
+        $options->set('isRemoteEnabled', false);
 
         $dompdf = new Dompdf($options);
 
@@ -75,9 +75,6 @@ class ResultPdfGenerator
             <head>
                 <meta charset='UTF-8'>
                 <style>
-                @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&display=swap');
-                @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Runic&family=Playfair+Display:wght@400;600;700&display=swap');    
-                
                 @page {
                         margin: 24px 28px;
                     }
