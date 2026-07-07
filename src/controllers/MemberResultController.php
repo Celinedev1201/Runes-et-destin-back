@@ -7,7 +7,7 @@ class MemberResultController
 {
     public static function index($user)
     {
-        $results = MemberResultModel::findByUserId((int) $user->id);
+        $results = MemberResultModel::findByUserId(self::userId($user));
 
         Flight::json([
             'success' => true,
@@ -19,7 +19,7 @@ class MemberResultController
     {
         $result = MemberResultModel::findByIdAndUserId(
             (int) $id,
-            (int) $user->id
+            self::userId($user)
         );
 
         if (!$result) {
@@ -43,7 +43,7 @@ class MemberResultController
     {
         $result = MemberResultModel::findByIdAndUserId(
             (int) $id,
-            (int) $user->id
+            self::userId($user)
         );
 
         if (!$result) {
@@ -63,7 +63,7 @@ class MemberResultController
     {
         $result = MemberResultModel::findByIdAndUserId(
             (int) $id,
-            (int) $user->id
+            self::userId($user)
         );
 
         if (!$result) {
@@ -76,12 +76,17 @@ class MemberResultController
 
         MemberResultModel::deleteByIdAndUserId(
             (int) $id,
-            (int) $user->id
+            self::userId($user)
         );
 
         Flight::json([
             'success' => true,
             'message' => 'Tirage supprimé avec succès.'
         ]);
+    }
+
+    private static function userId($user): int
+    {
+        return (int) (is_array($user) ? ($user['id'] ?? 0) : ($user->id ?? 0));
     }
 }

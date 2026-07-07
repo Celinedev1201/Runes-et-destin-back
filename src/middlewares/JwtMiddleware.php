@@ -11,8 +11,7 @@ class JwtMiddleware
 {
     public static function authenticate()
     {
-        $headers = getallheaders();
-        $authHeader = $headers['Authorization'] ?? '';
+        $authHeader = self::authorizationHeader();
 
         if ($authHeader === '') {
             Flight::json([
@@ -123,8 +122,7 @@ class JwtMiddleware
 
     public static function optional()
     {
-        $headers = getallheaders();
-        $authHeader = $headers['Authorization'] ?? '';
+        $authHeader = self::authorizationHeader();
 
         if ($authHeader === '') {
             return null;
@@ -142,5 +140,22 @@ class JwtMiddleware
         } catch (Exception) {
             return null;
         }
+    }
+
+    private static function authorizationHeader(): string
+    {
+        $headers = function_exists('getallheaders') ? getallheaders() : [];
+
+        foreach ($headers as $name => $value) {
+            if (strcasecmp($name, 'Authorization') === 0) {
+                return trim((string) $value);
+            }
+        }
+
+        return trim((string) (
+            $_SERVER['HTTP_AUTHORIZATION']
+            ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION']
+            ?? ''
+        ));
     }
 }
