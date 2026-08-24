@@ -56,10 +56,34 @@ class AuthController
             return;
         }
 
-        if (strlen($password) < 8) {
+        if (mb_strlen($password) < 12) {
             Flight::json([
                 'success' => false,
-                'message' => 'Le mot de passe doit contenir au moins 8 caractères.'
+                'message' => 'Le mot de passe doit contenir au moins 12 caractères.'
+            ], 400);
+            return;
+        }
+
+        if (mb_strlen($password) > 100) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Le mot de passe est trop long.'
+            ], 400);
+            return;
+        }
+
+        if (!preg_match('/\d/', $password)) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Le mot de passe doit contenir au moins un chiffre.'
+            ], 400);
+            return;
+        }
+
+        if (!preg_match('/[^\p{L}\p{N}\s]/u', $password)) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Le mot de passe doit contenir au moins un caractère spécial.'
             ], 400);
             return;
         }
