@@ -18,6 +18,37 @@ class AuthController
 {
     private const MAX_ATTEMPTS_PER_MINUTE = 5;
 
+    private const PASSWORD_MIN_LENGTH = 12;
+    private const PASSWORD_MAX_LENGTH = 100;
+
+    /**
+     * Retourne la première erreur rencontrée ou null si le mot de passe est valide.
+     */
+    private static function getPasswordValidationError(string $password): ?string
+    {
+        $passwordLength = mb_strlen($password);
+
+        if ($passwordLength < self::PASSWORD_MIN_LENGTH) {
+            return 'Le mot de passe doit contenir au moins '
+                . self::PASSWORD_MIN_LENGTH
+                . ' caractères.';
+        }
+
+        if ($passwordLength > self::PASSWORD_MAX_LENGTH) {
+            return 'Le mot de passe est trop long.';
+        }
+
+        if (!preg_match('/\d/', $password)) {
+            return 'Le mot de passe doit contenir au moins un chiffre.';
+        }
+
+        if (!preg_match('/[^\p{L}\p{N}\s]/u', $password)) {
+            return 'Le mot de passe doit contenir au moins un caractère spécial.';
+        }
+
+        return null;
+    }
+
     public static function register()
     {
         if (!RateLimiter::guard('register', self::MAX_ATTEMPTS_PER_MINUTE)) {
@@ -56,34 +87,12 @@ class AuthController
             return;
         }
 
-        if (mb_strlen($password) < 12) {
-            Flight::json([
-                'success' => false,
-                'message' => 'Le mot de passe doit contenir au moins 12 caractères.'
-            ], 400);
-            return;
-        }
+        $passwordError = self::getPasswordValidationError($password);
 
-        if (mb_strlen($password) > 100) {
+        if ($passwordError !== null) {
             Flight::json([
                 'success' => false,
-                'message' => 'Le mot de passe est trop long.'
-            ], 400);
-            return;
-        }
-
-        if (!preg_match('/\d/', $password)) {
-            Flight::json([
-                'success' => false,
-                'message' => 'Le mot de passe doit contenir au moins un chiffre.'
-            ], 400);
-            return;
-        }
-
-        if (!preg_match('/[^\p{L}\p{N}\s]/u', $password)) {
-            Flight::json([
-                'success' => false,
-                'message' => 'Le mot de passe doit contenir au moins un caractère spécial.'
+                'message' => $passwordError
             ], 400);
             return;
         }
@@ -311,10 +320,12 @@ class AuthController
             return;
         }
 
-        if (strlen($password) < 8) {
+        $passwordError = self::getPasswordValidationError($password);
+
+        if ($passwordError !== null) {
             Flight::json([
                 'success' => false,
-                'message' => 'Le mot de passe doit contenir au moins 8 caractères.'
+                'message' => $passwordError
             ], 400);
             return;
         }
@@ -331,6 +342,24 @@ class AuthController
 
         foreach ($passwordResets as $passwordReset) {
             if (password_verify($token, $passwordReset['token'])) {
+
+                $dbUser = UserModel::findById((int) $passwordReset['user_id']);
+
+                if (!$dbUser) {
+                    Flight::json([
+                        'success' => false,
+                        'message' => 'Utilisateur introuvable.'
+                    ], 404);
+                    return;
+                }
+
+                if (password_verify($password, $dbUser['password'])) {
+                    Flight::json([
+                        'success' => false,
+                        'message' => 'Le nouveau mot de passe doit être différent du mot de passe actuel.'
+                    ], 400);
+                    return;
+                }
                 $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
 
                 UserModel::updatePassword(
@@ -373,10 +402,12 @@ class AuthController
             return;
         }
 
-        if (strlen($newPassword) < 8) {
+        $passwordError = self::getPasswordValidationError($newPassword);
+
+        if ($passwordError !== null) {
             Flight::json([
                 'success' => false,
-                'message' => 'Le nouveau mot de passe doit contenir au moins 8 caractères.'
+                'message' => $passwordError
             ], 400);
             return;
         }
@@ -400,7 +431,6 @@ class AuthController
             ], 404);
             return;
         }
-
         if (!password_verify($currentPassword, $dbUser['password'])) {
             Flight::json([
                 'success' => false,
@@ -408,6 +438,17 @@ class AuthController
             ], 400);
             return;
         }
+
+
+        if (password_verify($newPassword, $dbUser['password'])) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Le nouveau mot de passe doit être différent du mot de passe actuel.'
+            ], 400);
+            return;
+        }
+
+
 
         $hashedPassword = password_hash($newPassword, PASSWORD_DEFAULT);
 
