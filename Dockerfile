@@ -1,25 +1,29 @@
-FROM php:8.5.13-apache-bookworm
+FROM php:8.5.13-cli-alpine3.24
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
+RUN set -eux; \
+    apk upgrade --no-cache; \
+    apk add --no-cache \
         unzip \
-        libzip-dev \
+        freetype \
+        libjpeg-turbo \
+        libpng \
+        libzip; \
+    apk add --no-cache --virtual .build-deps \
+        $PHPIZE_DEPS \
+        freetype-dev \
+        libjpeg-turbo-dev \
         libpng-dev \
-        libjpeg62-turbo-dev \
-        libfreetype6-dev \
-    && docker-php-ext-configure gd --with-freetype --with-jpeg \
-    && docker-php-ext-install -j"$(nproc)" pdo_mysql gd zip \
-    && rm -rf /var/lib/apt/lists/*
+        libzip-dev; \
+    docker-php-ext-configure gd --with-freetype --with-jpeg; \
+    docker-php-ext-install -j"$(nproc)" pdo_mysql gd zip; \
+    apk del .build-deps; \
+    php -r 'foreach (["curl", "dom", "mbstring", "pdo_mysql", "gd", "zip", "xmlwriter"] as $extension) { if (!extension_loaded($extension)) { fwrite(STDERR, "Extension manquante : " . $extension . PHP_EOL); exit(1); } }'
 
 COPY --from=composer:2.11.3 /usr/bin/composer /usr/local/bin/composer
 
 WORKDIR /var/www/html
 
-RUN a2enmod rewrite \
-    && sed -i \
-        's!/var/www/html!/var/www/html/public!g' \
-        /etc/apache2/sites-available/000-default.conf \
-    && cp "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
+RUN cp "$PHP_INI_DIR/php.ini-development" "$PHP_INI_DIR/php.ini"
 
 COPY composer.json composer.lock ./
 
@@ -30,6 +34,14 @@ COPY src/ ./src/
 COPY tests/ ./tests/
 COPY phpunit.xml ./
 
-EXPOSE 80
+RUN mkdir -p .phpunit.cache \
+    && chown www-data:www-data .phpunit.cache \
+    && chown root:root /var/www/html \
+    && chmod 0755 /var/www/html
 
-CMD ["apache2-foreground"]
+USER www-data
+
+EXPOSE 8000
+
+# Serveur reserve au developpement local et aux tests.
+CMD ["php", "-S", "0.0.0.0:8000", "-t", "public", "public/index.php"]

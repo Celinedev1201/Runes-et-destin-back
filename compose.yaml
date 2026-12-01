@@ -23,7 +23,7 @@ services:
     build: .
     image: runes-api:dev
     ports:
-      - "127.0.0.1:8085:80"
+      - "127.0.0.1:8085:8000"
     volumes:
       - ./.env:/var/www/html/.env:ro
     depends_on:
@@ -34,7 +34,7 @@ services:
         - CMD
         - php
         - -r
-        - "exit((json_decode(@file_get_contents('http://127.0.0.1/api/status'), true)['status'] ?? '') === 'ok' ? 0 : 1);"
+        - "exit((json_decode(@file_get_contents('http://127.0.0.1:8000/api/status'), true)['status'] ?? '') === 'ok' ? 0 : 1);"
       interval: 10s
       timeout: 5s
       retries: 6
