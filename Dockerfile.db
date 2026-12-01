@@ -1,0 +1,59 @@
+# Image candidate : validation et scan avant utilisation avec les donnees locales.
+# Les scripts viennent de l'image officielle MariaDB de la meme version.
+FROM mariadb:11.8.10 AS upstream
+
+FROM alpine:3.24.4
+
+ENV MARIADB_VERSION=11.8.10 \
+    LANG=C.UTF-8
+
+RUN set -eux; \
+    apk upgrade --no-cache; \
+    apk add --no-cache \
+        bash \
+        coreutils \
+        findutils \
+        mariadb=11.8.10-r0 \
+        mariadb-client=11.8.10-r0 \
+        mariadb-server-utils=11.8.10-r0 \
+        mariadb-backup=11.8.10-r0 \
+        pwgen \
+        su-exec \
+        tar \
+        tzdata \
+        xz \
+        zstd; \
+    mkdir -p /docker-entrypoint-initdb.d /var/lib/mysql /run/mysqld; \
+    chown mysql:mysql /var/lib/mysql /run/mysqld; \
+    chmod 1777 /run/mysqld; \
+    printf '%s\n' \
+        '[mysqld]' \
+        'datadir=/var/lib/mysql' \
+        'socket=/run/mysqld/mysqld.sock' \
+        'skip-networking=0' \
+        'bind-address=0.0.0.0' \
+        'skip-name-resolve' \
+        'host-cache-size=0' \
+        'character-set-server=utf8mb4' \
+        'collation-server=utf8mb4_uca1400_ai_ci' \
+        > /etc/my.cnf.d/zz-docker.cnf; \
+    mariadbd --version
+
+COPY --from=upstream /usr/local/bin/docker-entrypoint.sh /usr/local/bin/healthcheck.sh /usr/local/bin/
+
+# su-exec remplit ici le role de gosu : lancer le serveur sous l'utilisateur mysql.
+RUN set -eux; \
+    sed -i 's/exec gosu /exec su-exec /g' \
+        /usr/local/bin/docker-entrypoint.sh \
+        /usr/local/bin/healthcheck.sh; \
+    chmod 0755 /usr/local/bin/docker-entrypoint.sh /usr/local/bin/healthcheck.sh; \
+    bash -n /usr/local/bin/docker-entrypoint.sh; \
+    bash -n /usr/local/bin/healthcheck.sh; \
+    su-exec mysql true
+
+VOLUME /var/lib/mysql
+
+EXPOSE 3306
+
+ENTRYPOINT ["docker-entrypoint.sh"]
+CMD ["mariadbd"]

@@ -1,0 +1,76 @@
+name: runes-destin
+
+services:
+  db:
+    image: mariadb:11.8.9
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:?DB_NAME manquant}
+      MARIADB_USER: ${DB_USER:?DB_USER manquant}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Mot de passe root manquant}
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./002_seed_reference.sql:/docker-entrypoint-initdb.d/002_seed_reference.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  api:
+    build: .
+    image: runes-api:dev
+    ports:
+      - "127.0.0.1:8085:8000"
+    volumes:
+      - ./.env:/var/www/html/.env:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - php
+        - -r
+        - "exit((json_decode(@file_get_contents('http://127.0.0.1:8000/api/status'), true)['status'] ?? '') === 'ok' ? 0 : 1);"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+  front:
+    build: ../Runes-et-destin-front
+    image: runes-front:dev
+    environment:
+      VITE_API_URL: http://127.0.0.1:8085
+    ports:
+      - "127.0.0.1:5173:5173"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:5173/').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 15s
+
+  cron:
+    image: runes-api:dev
+    profiles: ["tools"]
+    entrypoint: ["php"]
+    command: ["--version"]
+    volumes:
+      - ./.env:/var/www/html/.env:ro
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:

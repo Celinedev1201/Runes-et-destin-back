@@ -2,14 +2,17 @@ name: runes-destin
 
 services:
   db:
-    image: mariadb:11.8.9
+    build:
+      context: .
+      dockerfile: Dockerfile.db
+    image: runes-db:dev
     environment:
       MARIADB_DATABASE: ${DB_NAME:?DB_NAME manquant}
       MARIADB_USER: ${DB_USER:?DB_USER manquant}
       MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD manquant}
       MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?Mot de passe root manquant}
     volumes:
-      - db_data:/var/lib/mysql
+      - db_data_alpine:/var/lib/mysql
       - ./001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
       - ./002_seed_reference.sql:/docker-entrypoint-initdb.d/002_seed_reference.sql:ro
     healthcheck:
@@ -74,3 +77,4 @@ services:
 
 volumes:
   db_data:
+  db_data_alpine:
