@@ -104,8 +104,6 @@ $error = curl_error($curl);
 
 $httpCode = curl_getinfo($curl, CURLINFO_HTTP_CODE);
 
-curl_close($curl);
-
 if ($httpCode < 200 || $httpCode >= 300) {
     error_log('BREVO HTTP CODE: ' . $httpCode);
     error_log('BREVO RESPONSE: ' . $response);

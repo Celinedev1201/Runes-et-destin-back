@@ -4,7 +4,7 @@ Backend PHP développé avec Flight PHP.
 
 ## Prérequis
 
-PHP 8.4.14
+PHP 8.4 ou 8.5 (vérifié avec PHP 8.5.13)
 Composer version 2.10.0
 flightph : v3.18.1
 firebase/php-jwt": 7.0
@@ -48,6 +48,22 @@ https://github.com/Celinedev1201/Runes-et-destin-back.git
 ```powershell
 composer install
 ```
+
+## Configuration locale et tests
+
+Copier `.env.exemple` vers `.env`, puis renseigner les paramètres locaux
+(base MySQL, clé JWT et service d'e-mail) avant de lancer l'API.
+
+Les tests unitaires ne nécessitent ni base de données ni fichier `.env` :
+
+```powershell
+composer test:unit
+```
+
+Pour lancer tous les tests avec `composer test`, créer un fichier `.env.testing`
+contenant `APP_ENV=testing`, `DB_NAME=runes_destins_test` et les paramètres
+`DB_HOST`, `DB_USER`, `DB_PASSWORD` d'une base MySQL de test préparée avec
+le schéma du projet. Le bootstrap refuse toute autre base pour protéger les données.
 
 ## Problème fréquent : extension ZIP
 
