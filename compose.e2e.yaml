@@ -1,0 +1,32 @@
+name: runes-destin-e2e
+
+services:
+  api-test:
+    ports:
+      - "127.0.0.1:18085:8000"
+
+  mail-mock:
+    ports:
+      - "127.0.0.1:18086:8080"
+
+  front-test:
+    image: runes-front:e2e
+    build: ../Runes-et-destin-front
+    environment:
+      VITE_API_URL: http://127.0.0.1:18085
+    ports:
+      - "127.0.0.1:15173:5173"
+    depends_on:
+      api-test:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:5173/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+# Le navigateur lancé sur Ubuntu doit atteindre les ports publiés.
+networks:
+  default:
+    internal: false
