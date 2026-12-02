@@ -1,0 +1,35 @@
+name: runes-destin-integration
+
+services:
+  db-test:
+    image: runes-db:integration
+    build:
+      context: .
+      dockerfile: Dockerfile.db
+    environment:
+      MARIADB_DATABASE: runes_destins_test
+      MARIADB_USER: runes_test
+      MARIADB_PASSWORD: runes_integration_only_password
+      MARIADB_ROOT_PASSWORD: runes_integration_only_root_password
+    tmpfs:
+      - /var/lib/mysql
+    volumes:
+      - ./001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./002_seed_reference.sql:/docker-entrypoint-initdb.d/002_seed_reference.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  integration:
+    image: runes-api:integration
+    build: .
+    entrypoint: ["php"]
+    command: ["vendor/bin/phpunit", "--testsuite", "Tests d'intégration", "--testdox"]
+    volumes:
+      - ./tests/integration.env:/var/www/html/.env.testing:ro
+    depends_on:
+      db-test:
+        condition: service_healthy

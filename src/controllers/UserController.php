@@ -29,6 +29,14 @@ class UserController
             return;
         }
 
+        if (UserModel::findById((int) $id) === null) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Utilisateur introuvable.'
+            ], 404);
+            return;
+        }
+
         $updated = UserModel::updateRole(
             (int) $id,
             $role
@@ -44,6 +52,14 @@ class UserController
 
     public static function delete($id)
     {
+        if (UserModel::findById((int) $id) === null) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Utilisateur introuvable.'
+            ], 404);
+            return;
+        }
+
         $deleted = UserModel::deleteById(
             (int) $id
         );

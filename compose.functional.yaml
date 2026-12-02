@@ -1,0 +1,98 @@
+name: runes-destin-functional
+
+services:
+  db-test:
+    image: runes-db:functional
+    build:
+      context: .
+      dockerfile: Dockerfile.db
+    environment:
+      MARIADB_DATABASE: runes_destins_test
+      MARIADB_USER: runes_functional
+      MARIADB_PASSWORD: runes_functional_only_password
+      MARIADB_ROOT_PASSWORD: runes_functional_only_root_password
+    tmpfs:
+      - /var/lib/mysql
+    volumes:
+      - ./001_schema.sql:/docker-entrypoint-initdb.d/001_schema.sql:ro
+      - ./002_seed_reference.sql:/docker-entrypoint-initdb.d/002_seed_reference.sql:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  prepare:
+    image: runes-api:functional
+    profiles: ["tools"]
+    user: "0:0"
+    entrypoint: ["php"]
+    command: ["tests/Functional/prepare-runtime.php"]
+    volumes:
+      - test-certs:/test-certs
+      - test-runtime:/test-runtime
+
+  mail-mock:
+    # Réutilise l'image Node du front déjà disponible, sans ajouter de dépendance npm.
+    image: runes-front:dev
+    entrypoint: ["node"]
+    command: ["/test-code/BrevoMock.mjs"]
+    volumes:
+      - ./tests/Functional/BrevoMock.mjs:/test-code/BrevoMock.mjs:ro
+      - test-certs:/test-certs:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  api-test:
+    image: runes-api:functional
+    build: .
+    command: ["php", "-d", "curl.cainfo=/test-certs/ca.pem", "-S", "0.0.0.0:8000", "-t", "public", "tests/Functional/http-entry.php"]
+    environment:
+      HTTPS_PROXY: http://mail-mock:8080
+      https_proxy: http://mail-mock:8080
+      NO_PROXY: 127.0.0.1,localhost,db-test
+      no_proxy: 127.0.0.1,localhost,db-test
+      TMPDIR: /test-runtime
+    volumes:
+      - ./tests/functional.env:/var/www/html/.env:ro
+      - test-certs:/test-certs:ro
+      - test-runtime:/test-runtime
+    depends_on:
+      db-test:
+        condition: service_healthy
+      mail-mock:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "php", "-r", "exit((json_decode(@file_get_contents('http://127.0.0.1:8000/api/status'),true)['status']??'')==='ok'?0:1);"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  functional:
+    image: runes-api:functional
+    profiles: ["tools"]
+    entrypoint: ["php"]
+    command: ["vendor/bin/phpunit", "-c", "tests/phpunit.functional.xml", "--testdox"]
+    environment:
+      RUNES_FUNCTIONAL_API_URL: http://api-test:8000
+      RUNES_FUNCTIONAL_MAIL_URL: http://mail-mock:8080
+      TMPDIR: /test-runtime
+    volumes:
+      - ./tests/functional.env:/var/www/html/.env.testing:ro
+      - test-runtime:/test-runtime
+    depends_on:
+      api-test:
+        condition: service_healthy
+
+networks:
+  default:
+    internal: true
+
+volumes:
+  test-certs:
+  test-runtime:

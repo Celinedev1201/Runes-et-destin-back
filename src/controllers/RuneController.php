@@ -68,6 +68,14 @@ class RuneController
 
     public static function delete($id)
     {
+        if (RuneModel::findById((int) $id) === null) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Rune introuvable.'
+            ], 404);
+            return;
+        }
+
         $deleted = RuneModel::delete((int) $id);
 
         Flight::json([
@@ -78,6 +86,14 @@ class RuneController
 
     private static function save(?int $id = null)
     {
+        if ($id !== null && RuneModel::findById($id) === null) {
+            Flight::json([
+                'success' => false,
+                'message' => 'Rune introuvable.'
+            ], 404);
+            return;
+        }
+
         $data = json_decode(file_get_contents('php://input'), true);
 
         $runeData = $data['rune'] ?? [];
@@ -135,10 +151,10 @@ class RuneController
 
         Flight::json([
             'success' => true,
-            'message' => $id ? 'Rune modifiée.' : 'Rune créée.',
+            'message' => $id !== null ? 'Rune modifiée.' : 'Rune créée.',
             'rune_id' => $runeId,
             'interpretations_created' => $count
-        ], $id ? 200 : 201);
+        ], $id !== null ? 200 : 201);
     }
 
     private static function saveInterpretations(int $runeId, array $interpretations): int

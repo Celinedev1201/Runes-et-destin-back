@@ -122,7 +122,7 @@ class MemberResultModel
                 question,
                 type,
                 draw_date
-            ) VALUES (?, ?, ?, ?, 'user', CURDATE())"
+            ) VALUES (?, ?, ?, ?, 'user', Null)"
         );
 
         $query->execute([
