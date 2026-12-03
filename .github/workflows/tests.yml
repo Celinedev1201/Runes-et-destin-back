@@ -1,0 +1,142 @@
+name: Tests backend
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unitaires-integration:
+    name: Tests unitaires et intégration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Vérifier la configuration Docker
+        run: docker compose -f compose.integration.yaml config --quiet
+
+      - name: Construire les images de test
+        run: docker compose -f compose.integration.yaml build --pull
+
+      - name: Vérifier les prérequis PHP
+        run: docker run --rm runes-api:integration composer check-platform-reqs
+
+      - name: Lancer les tests unitaires
+        run: docker run --rm runes-api:integration composer test:unit
+
+      - name: Démarrer la base de test
+        run: docker compose -f compose.integration.yaml up -d --wait db-test
+
+      - name: Lancer les tests d’intégration
+        run: docker compose -f compose.integration.yaml run --rm integration
+
+      - name: Afficher les journaux en cas d’échec
+        if: failure()
+        run: docker compose -f compose.integration.yaml logs --no-color --tail 100
+
+      - name: Nettoyer l’environnement de test
+        if: always()
+        run: docker compose -f compose.integration.yaml down --volumes --remove-orphans
+
+  fonctionnels:
+    name: Tests fonctionnels HTTP
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Vérifier la configuration Docker
+        run: docker compose -f compose.functional.yaml config --quiet
+
+      - name: Préparer l’image Node du simulateur d’e-mails
+        run: |
+          docker pull node:26.14.0-alpine3.24
+          docker tag node:26.14.0-alpine3.24 runes-front:dev
+
+      - name: Construire les images de test
+        run: docker compose -f compose.functional.yaml build --pull api-test db-test
+
+      - name: Préparer les certificats temporaires
+        run: docker compose -f compose.functional.yaml run --rm --no-deps prepare
+
+      - name: Démarrer l’API et ses services de test
+        run: docker compose -f compose.functional.yaml up -d --wait api-test
+
+      - name: Lancer les tests fonctionnels
+        run: docker compose -f compose.functional.yaml run --rm functional
+
+      - name: Afficher les journaux en cas d’échec
+        if: failure()
+        run: docker compose -f compose.functional.yaml logs --no-color --tail 100
+
+      - name: Nettoyer l’environnement de test
+        if: always()
+        run: docker compose -f compose.functional.yaml down --volumes --remove-orphans
+        
+  securite:
+    name: Trivy — ${{ matrix.cible }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - cible: api
+            dockerfile: Dockerfile
+            image: runes-api:ci
+          - cible: mariadb
+            dockerfile: Dockerfile.db
+            image: runes-db:ci
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Construire l’image à analyser
+        env:
+          DOCKERFILE: ${{ matrix.dockerfile }}
+          IMAGE: ${{ matrix.image }}
+        run: docker build --pull --file "$DOCKERFILE" --tag "$IMAGE" .
+
+      - name: Exporter l’image
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: docker save --output "$RUNNER_TEMP/image.tar" "$IMAGE"
+
+      - name: Analyser les vulnérabilités avec Trivy
+        run: |
+          mkdir -p trivy-reports
+          docker run --rm \
+            --mount "type=bind,source=$RUNNER_TEMP/image.tar,target=/scan/image.tar,readonly" \
+            --mount "type=bind,source=$PWD/trivy-reports,target=/reports" \
+            aquasec/trivy:0.77.0 image \
+            --scanners vuln \
+            --severity UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL \
+            --ignore-unfixed=false \
+            --ignorefile /dev/null \
+            --exit-code 1 \
+            --format json \
+            --output /reports/trivy.json \
+            --input /scan/image.tar
+
+      - name: Conserver le rapport Trivy
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: trivy-${{ matrix.cible }}
+          path: trivy-reports/
+          retention-days: 7
+          if-no-files-found: ignore
