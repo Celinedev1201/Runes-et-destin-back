@@ -109,7 +109,12 @@ jobs:
         env:
           DOCKERFILE: ${{ matrix.dockerfile }}
           IMAGE: ${{ matrix.image }}
-        run: docker build --pull --file "$DOCKERFILE" --tag "$IMAGE" .
+        run: |
+          docker build --pull \
+            --file "$DOCKERFILE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$IMAGE" .
 
       - name: Exporter l’image
         env:
@@ -140,3 +145,110 @@ jobs:
           path: trivy-reports/
           retention-days: 7
           if-no-files-found: ignore
+
+      - name: Transmettre l’image API analysée
+        if: matrix.cible == 'api' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@v7
+        with:
+          name: image-api-analysee
+          path: ${{ runner.temp }}/image.tar
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  publication:
+    name: Publier l’API sur GHCR
+    needs: [unitaires-integration, fonctionnels, securite]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Récupérer l’image API analysée
+        uses: actions/download-artifact@v8
+        with:
+          name: image-api-analysee
+          path: ${{ runner.temp }}/image-api
+
+      - name: Charger l’image
+        run: docker load --input "$RUNNER_TEMP/image-api/image.tar"
+
+      - name: Publier l’image sur GHCR
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          reference="$image:sha-$GITHUB_SHA"
+
+          printf '%s' "$GHCR_TOKEN" |
+            docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+
+          docker tag runes-api:ci "$reference"
+          docker push "$reference"
+
+          printf '%s\n' "Image publiée : $reference" >> "$GITHUB_STEP_SUMMARY"
+
+  notification:
+    name: Notifier Discord
+    needs: [unitaires-integration, fonctionnels, securite, publication]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: {}
+
+    steps:
+      - name: Envoyer le résultat du back
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
+          RESULTAT_PUBLICATION: ${{ needs.publication.result }}
+          ANNULE: ${{ contains(needs.*.result, 'cancelled') }}
+        run: |
+          if [[ -z "$DISCORD_BOT_TOKEN" || -z "$DISCORD_CHANNEL_ID" ]]; then
+            echo "::error::Le jeton du bot ou l'identifiant du salon est manquant."
+            exit 1
+          fi
+
+          lien="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+          if [[ "$RESULTAT_PUBLICATION" == "success" ]]; then
+            resultat="✅ BACK : tests validés, analyses Trivy réussies et image publiée sur GHCR."
+          elif [[ "$ANNULE" == "true" ]]; then
+            resultat="⚪ BACK : exécution annulée. Consulte le journal GitHub."
+          else
+            resultat="❌ BACK : échec des tests, du contrôle de sécurité ou de la publication. Consulte le journal GitHub."
+          fi
+
+          message=$(printf '%s\n' \
+            "$resultat" \
+            "Commit : $GITHUB_SHA" \
+            "Détails : $lien")
+
+          if [[ "$RESULTAT_PUBLICATION" == "success" ]]; then
+            reference="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$GITHUB_SHA"
+            message=$(printf '%s\n' "$message" "Image : $reference")
+          fi
+
+          jq -n \
+            --arg content "$message" \
+            '{content: $content, allowed_mentions: {parse: []}}' \
+            > "$RUNNER_TEMP/message.json"
+
+          if ! curl --fail-with-body --silent --show-error \
+            --connect-timeout 10 \
+            --max-time 30 \
+            --request POST \
+            --header "Authorization: Bot $DISCORD_BOT_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary @"$RUNNER_TEMP/message.json" \
+            --output "$RUNNER_TEMP/reponse.json" \
+            "https://discord.com/api/v10/channels/$DISCORD_CHANNEL_ID/messages"; then
+            jq '{code, message}' "$RUNNER_TEMP/reponse.json" || true
+            exit 1
+          fi
+
+          echo "Notification envoyée à Discord."
