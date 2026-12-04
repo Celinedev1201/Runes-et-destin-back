@@ -1,0 +1,43 @@
+name: Tester Discord
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  notification:
+    name: Envoyer un message de test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+
+    steps:
+      - name: Tester la connexion à Discord
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
+        run: |
+          if [[ -z "$DISCORD_BOT_TOKEN" || -z "$DISCORD_CHANNEL_ID" ]]; then
+            echo "::error::Le jeton du bot ou l'identifiant du salon est manquant."
+            exit 1
+          fi
+
+          jq -n \
+            --arg content "✅ Runes & Destin : connexion du dépôt back à Discord réussie." \
+            '{content: $content, allowed_mentions: {parse: []}}' \
+            > "$RUNNER_TEMP/message.json"
+
+          if ! curl --fail-with-body --silent --show-error \
+            --connect-timeout 10 \
+            --max-time 30 \
+            --request POST \
+            --header "Authorization: Bot $DISCORD_BOT_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary @"$RUNNER_TEMP/message.json" \
+            --output "$RUNNER_TEMP/reponse.json" \
+            "https://discord.com/api/v10/channels/$DISCORD_CHANNEL_ID/messages"; then
+            jq '{code, message}' "$RUNNER_TEMP/reponse.json" || true
+            exit 1
+          fi
+
+          echo "Message envoyé à Discord."
