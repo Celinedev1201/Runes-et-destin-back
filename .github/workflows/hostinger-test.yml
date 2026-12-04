@@ -1,0 +1,78 @@
+name: Tester Hostinger
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  connexion:
+    name: Vérifier l’accès SSH à Hostinger
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+
+    steps:
+      - name: Vérifier le serveur et la connexion
+        env:
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+          EMPREINTE_ATTENDUE: SHA256:VLxLiquDmEZ2azteNcB636YJ3/rIx7LXlVFW7dGD1Sc
+        run: |
+          if [[ -z "$HOSTINGER_SSH_KEY" ]]; then
+            echo "::error::Le secret HOSTINGER_SSH_KEY est manquant."
+            exit 1
+          fi
+
+          umask 077
+          ssh_dir=$(mktemp -d "$RUNNER_TEMP/hostinger-ssh.XXXXXX")
+          trap 'rm -rf "$ssh_dir"' EXIT
+
+          printf '%s\n' "$HOSTINGER_SSH_KEY" > "$ssh_dir/cle"
+
+          ssh-keyscan -T 10 -p 65002 -t ed25519 \
+            147.93.93.186 > "$ssh_dir/known_hosts"
+
+          empreinte=$(ssh-keygen -lf "$ssh_dir/known_hosts" -E sha256 |
+            awk '{print $2}')
+
+          if [[ "$empreinte" != "$EMPREINTE_ATTENDUE" ]]; then
+            echo "::error::L’empreinte du serveur ne correspond pas à celle de Hostinger."
+            exit 1
+          fi
+
+          ssh \
+            -i "$ssh_dir/cle" \
+            -p 65002 \
+            -o BatchMode=yes \
+            -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes \
+            -o HostKeyAlgorithms=ssh-ed25519 \
+            -o "UserKnownHostsFile=$ssh_dir/known_hosts" \
+            -o ConnectTimeout=15 \
+            u847414992@147.93.93.186 bash -s <<'REMOTE'
+          set -eu
+
+          test "$(whoami)" = "u847414992"
+          printf '%s\n' "Connexion au bon compte Hostinger réussie."
+
+          for domaine in runes.esotheos.fr api-runes.esotheos.fr; do
+            dossier="$HOME/domains/$domaine/public_html"
+            test -d "$dossier"
+            test -w "$dossier"
+            printf 'Dossier accessible : %s\n' "$dossier"
+          done
+
+          printf '%s\n' "Version PHP par défaut en SSH :"
+          php -v
+
+          if [ -x /opt/alt/php85/usr/bin/php ]; then
+            printf '%s\n' "Version PHP 8.5 disponible :"
+            /opt/alt/php85/usr/bin/php -v
+          else
+            printf '%s\n' "PHP 8.5 absent du chemin prévu : à vérifier."
+          fi
+
+          command -v rsync
+          command -v tar
+
+          printf '%s\n' "Vérification terminée."
+          REMOTE
