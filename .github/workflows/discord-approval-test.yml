@@ -1,0 +1,36 @@
+name: Tester les boutons Discord
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  boutons:
+    name: Tester Oui et Non sans déployer
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Installer Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26.14.0"
+
+      - name: Vérifier la syntaxe du script
+        run: node --check .github/discord-approval.mjs
+
+      - name: Envoyer les boutons et attendre ta réponse
+        env:
+          APPROVAL_MODE: test
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+        run: node .github/discord-approval.mjs
