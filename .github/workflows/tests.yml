@@ -10,7 +10,7 @@ permissions:
 
 concurrency:
   group: backend-tests-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   unitaires-integration:
@@ -84,7 +84,7 @@ jobs:
       - name: Nettoyer l’environnement de test
         if: always()
         run: docker compose -f compose.functional.yaml down --volumes --remove-orphans
-        
+
   securite:
     name: Trivy — ${{ matrix.cible }}
     runs-on: ubuntu-24.04
@@ -162,6 +162,8 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      image: ${{ steps.ghcr.outputs.image }}
 
     permissions:
       contents: read
@@ -178,6 +180,7 @@ jobs:
         run: docker load --input "$RUNNER_TEMP/image-api/image.tar"
 
       - name: Publier l’image sur GHCR
+        id: ghcr
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -189,23 +192,30 @@ jobs:
 
           docker tag runes-api:ci "$reference"
           docker push "$reference"
+          image_exacte=$(docker image inspect "$reference" --format '{{index .RepoDigests 0}}')
+          printf 'image=%s\n' "$image_exacte" >> "$GITHUB_OUTPUT"
 
           printf '%s\n' "Image publiée : $reference" >> "$GITHUB_STEP_SUMMARY"
 
   notification:
-    name: Notifier Discord
+    name: Notifier Discord et attendre la décision
     needs: [unitaires-integration, fonctionnels, securite, publication]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    permissions: {}
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+
+    outputs:
+      decision: ${{ steps.approbation.outputs.decision }}
 
     steps:
-      - name: Envoyer le résultat du back
+      - name: Signaler une publication échouée ou annulée
+        if: needs.publication.result != 'success'
         env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
           DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
-          RESULTAT_PUBLICATION: ${{ needs.publication.result }}
           ANNULE: ${{ contains(needs.*.result, 'cancelled') }}
         run: |
           if [[ -z "$DISCORD_BOT_TOKEN" || -z "$DISCORD_CHANNEL_ID" ]]; then
@@ -213,25 +223,18 @@ jobs:
             exit 1
           fi
 
-          lien="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
-
-          if [[ "$RESULTAT_PUBLICATION" == "success" ]]; then
-            resultat="✅ BACK : tests validés, analyses Trivy réussies et image publiée sur GHCR."
-          elif [[ "$ANNULE" == "true" ]]; then
-            resultat="⚪ BACK : exécution annulée. Consulte le journal GitHub."
+          if [[ "$ANNULE" == "true" ]]; then
+            resultat="⚪ BACK : exécution annulée. Aucun déploiement autorisé."
           else
-            resultat="❌ BACK : échec des tests, du contrôle de sécurité ou de la publication. Consulte le journal GitHub."
+            resultat="❌ BACK : échec des tests, du contrôle de sécurité ou de la publication. Aucun déploiement autorisé."
           fi
+
+          lien="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
           message=$(printf '%s\n' \
             "$resultat" \
             "Commit : $GITHUB_SHA" \
             "Détails : $lien")
-
-          if [[ "$RESULTAT_PUBLICATION" == "success" ]]; then
-            reference="ghcr.io/${GITHUB_REPOSITORY,,}:sha-$GITHUB_SHA"
-            message=$(printf '%s\n' "$message" "Image : $reference")
-          fi
 
           jq -n \
             --arg content "$message" \
@@ -251,4 +254,115 @@ jobs:
             exit 1
           fi
 
-          echo "Notification envoyée à Discord."
+      - name: Récupérer le code
+        if: needs.publication.result == 'success'
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Installer Node
+        if: needs.publication.result == 'success'
+        uses: actions/setup-node@v7
+        with:
+          node-version: "26.14.0"
+
+      - name: Publier la notification avec les boutons
+        id: approbation
+        if: needs.publication.result == 'success'
+        env:
+          APPROVAL_MODE: deployment
+          DEPLOYMENT_IMAGE: ${{ needs.publication.outputs.image }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+        run: node .github/discord-approval.mjs
+
+  deploiement:
+    name: Déployer le back sur Hostinger
+    needs: [publication, notification]
+    if: needs.publication.result == 'success' && needs.notification.outputs.decision == 'oui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Vérifier la syntaxe du script
+        run: bash -n .github/deploy-hostinger.sh
+
+      - name: Déployer la version autorisée
+        env:
+          DEPLOYMENT_IMAGE: ${{ needs.publication.outputs.image }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HOSTINGER_SSH_KEY: ${{ secrets.HOSTINGER_SSH_KEY }}
+        run: bash .github/deploy-hostinger.sh
+
+  notification-deploiement:
+    name: Notifier le résultat du déploiement
+    needs: [notification, deploiement]
+    if: always() && needs.notification.outputs.decision == 'oui'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    permissions: {}
+
+    steps:
+      - name: Envoyer le résultat sur Discord
+        env:
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_CHANNEL_ID: ${{ vars.DISCORD_CHANNEL_ID }}
+          RESULTAT: ${{ needs.deploiement.result }}
+        run: |
+          if [[ -z "$DISCORD_BOT_TOKEN" || -z "$DISCORD_CHANNEL_ID" ]]; then
+            echo "::error::Le jeton du bot ou l'identifiant du salon est manquant."
+            exit 1
+          fi
+
+          case "$RESULTAT" in
+            success)
+              resultat="✅ BACK : déploiement sur Hostinger réussi et vérifications automatiques validées."
+              ;;
+            cancelled)
+              resultat="⚪ BACK : déploiement interrompu. Vérifie les journaux et l'état du site."
+              ;;
+            failure)
+              resultat="❌ BACK : échec de la préparation, du déploiement ou des vérifications. Consulte les journaux GitHub."
+              ;;
+            *)
+              resultat="⚠️ BACK : le déploiement n'a pas démarré. Consulte les journaux GitHub."
+              ;;
+          esac
+
+          lien="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+          message=$(printf '%s\n' \
+            "$resultat" \
+            "Commit : $GITHUB_SHA" \
+            "API : https://api-runes.esotheos.fr" \
+            "Détails : $lien")
+
+          jq -n \
+            --arg content "$message" \
+            '{content: $content, allowed_mentions: {parse: []}}' \
+            > "$RUNNER_TEMP/message.json"
+
+          if ! curl --fail-with-body --silent --show-error \
+            --connect-timeout 10 \
+            --max-time 30 \
+            --request POST \
+            --header "Authorization: Bot $DISCORD_BOT_TOKEN" \
+            --header "Content-Type: application/json" \
+            --data-binary @"$RUNNER_TEMP/message.json" \
+            --output "$RUNNER_TEMP/reponse.json" \
+            "https://discord.com/api/v10/channels/$DISCORD_CHANNEL_ID/messages"; then
+            jq '{code, message}' "$RUNNER_TEMP/reponse.json" || true
+            exit 1
+          fi
+
+          echo "Résultat du déploiement envoyé à Discord."

@@ -66,13 +66,14 @@ const runUrl = `${required("GITHUB_SERVER_URL")}/${repository}/actions/runs/${re
 const content = [
   mode === "test"
     ? `🧪 TEST DES BOUTONS — ${service}`
-    : `🚀 Déploiement ${service} sur Hostinger`,
-  mode === "test"
-    ? "Ce test ne déploie aucun fichier."
-    : "Cette image a été publiée après les tests et Trivy.",
+    : `✅ ${service} : tests validés, analyses Trivy réussies et image publiée sur GHCR.`,
+  ...(mode === "test" ? ["Ce test ne déploie aucun fichier."] : []),
   `Commit : ${commit}`,
+  `Détails : ${runUrl}`,
   ...(image ? [`Image : ${image}`] : []),
-  `Exécution : ${runUrl}`,
+  ...(mode === "deployment"
+    ? ["Souhaites-tu déployer cette version sur Hostinger ?"]
+    : []),
   "Seule Théoa peut répondre. La demande expire dans 15 minutes.",
 ].join("\n");
 
